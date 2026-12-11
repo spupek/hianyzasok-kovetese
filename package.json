@@ -1,0 +1,25 @@
+{
+  "name": "hianyzasok-kovetese",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tanév és hiányzások követése – static site",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "playwright test",
+    "serve": "npm run build && npx http-server dist -p 8080 -c-1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "esbuild": "^0.24.0",
+    "eslint": "^9.15.0",
+    "http-server": "^14.1.1",
+    "jsdom": "^25.0.1",
+    "prettier": "^3.4.0",
+    "typescript": "^7.0.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -1,0 +1,709 @@
+// Rendering layer: turns domain data into DOM/SVG. No business logic here.
+import { LIMIT } from "../constants.js";
+import { fmtHu, parseISO } from "../utils/date.js";
+import { byId, clamp, inputById, makeButton, svgEl } from "../utils/dom.js";
+import {
+  computeDateChips,
+  computeStatus,
+  sortedLogs,
+  type StatusMessage,
+} from "../domain/logic.js";
+import type {
+  AppState,
+  Calendar,
+  LogItem,
+  Prediction,
+  Vacation,
+} from "../domain/types.js";
+
+export interface RenderCallbacks {
+  onDateChipSelect: (iso: string) => void;
+  onLogChange: (dateISO: string, delta: number) => void;
+  onLogRemove: (dateISO: string) => void;
+  onUndo: () => void;
+  onVacationChange: (
+    idx: number,
+    field: "name" | "start" | "end",
+    value: string,
+  ) => void;
+  onVacationRemove: (idx: number) => void;
+}
+
+/** Render the main gauge SVG (time bar + missed-hours bar). */
+export function renderGauge(
+  cal: Calendar,
+  missed: number,
+  pred: Prediction,
+  activeTab: AppState["activeTab"],
+): void {
+  const box = byId("gauge-container");
+  if (!box) return;
+  box.innerHTML = "";
+
+  const W = 1060,
+    H = 440,
+    X0 = 32,
+    X1 = 1028,
+    BW = X1 - X0;
+  const TY = 72,
+    TH = 76,
+    MY = 280,
+    MH = 76;
+  const N = Math.max(1, cal.totalActive);
+  const timeRatio = clamp(cal.elapsed / N, 0, 1);
+  const missRatio = clamp(missed / LIMIT, 0, 1);
+  const isAhead = missed > 0 && missRatio > timeRatio + 0.0001;
+
+  const actX = (i: number) => X0 + (i / N) * BW;
+  const hrX = (h: number) => X0 + (clamp(h, 0, LIMIT) / LIMIT) * BW;
+
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "gauge-svg" });
+
+  // Előrejelzés sraffozás mintázata
+  const defs = svgEl("defs");
+  const pat = svgEl("pattern", {
+    id: "pHatch",
+    width: "8",
+    height: "8",
+    patternUnits: "userSpaceOnUse",
+    patternTransform: "rotate(45)",
+  });
+  const warnProj =
+    pred && pred.expected !== undefined && pred.expected >= LIMIT;
+  pat.appendChild(
+    svgEl("rect", {
+      width: "8",
+      height: "8",
+      fill: warnProj ? "#fef3c7" : "#f1f5f9",
+    }),
+  );
+  pat.appendChild(
+    svgEl("line", {
+      x1: "0",
+      y1: "0",
+      x2: "0",
+      y2: "8",
+      stroke: warnProj ? "#f59e0b" : "#94a3b8",
+      "stroke-width": "2.2",
+    }),
+  );
+  defs.appendChild(pat);
+  svg.appendChild(defs);
+
+  // 1. FELSŐ SÁV: ELTELT TANÍTÁSI IDŐ
+  svg.appendChild(
+    svgEl(
+      "text",
+      {
+        x: X0,
+        y: 20,
+        "font-size": "13",
+        "font-weight": "700",
+        fill: "#0f172a",
+      },
+      "ELTELT TANÍTÁSI IDŐ A TANÉVBŐL (SZÜNETEK NÉLKÜL)",
+    ),
+  );
+  svg.appendChild(
+    svgEl(
+      "text",
+      {
+        x: X1,
+        y: 20,
+        "font-size": "11.5",
+        "text-anchor": "end",
+        fill: "#64748b",
+      },
+      `${Math.max(0, cal.weekStarts.length - 1)} tanítási hét (${cal.totalActive} tanítási nap)`,
+    ),
+  );
+
+  svg.appendChild(
+    svgEl("rect", { x: X0, y: TY, width: BW, height: TH, fill: "#f8fafc" }),
+  );
+
+  const todayX = actX(cal.elapsed);
+  if (cal.elapsed > 0) {
+    svg.appendChild(
+      svgEl("rect", {
+        x: X0,
+        y: TY,
+        width: (todayX - X0).toFixed(2),
+        height: TH,
+        fill: "#93c5fd",
+      }),
+    );
+  }
+
+  // Tanítási hetek skálája
+  for (let w = 0; w < cal.weekStarts.length - 1; w++) {
+    const sx = actX(cal.weekStarts[w]!),
+      ex = actX(cal.weekStarts[w + 1]!);
+    if (w > 0) {
+      svg.appendChild(
+        svgEl("line", {
+          x1: sx.toFixed(2),
+          y1: TY,
+          x2: sx.toFixed(2),
+          y2: TY + TH,
+          stroke:
+            cal.weekStarts[w]! < cal.elapsed
+              ? "rgba(30,58,138,0.16)"
+              : "#e2e8f0",
+          "stroke-width": "0.7",
+        }),
+      );
+      svg.appendChild(
+        svgEl("line", {
+          x1: sx.toFixed(2),
+          y1: TY + TH,
+          x2: sx.toFixed(2),
+          y2: TY + TH + 7,
+          stroke: "#64748b",
+          "stroke-width": "0.75",
+        }),
+      );
+    }
+    if (ex - sx >= 11) {
+      svg.appendChild(
+        svgEl(
+          "text",
+          {
+            x: ((sx + ex) / 2).toFixed(2),
+            y: TY + TH + 19,
+            "font-size": "8.5",
+            "text-anchor": "middle",
+            fill: "#475569",
+          },
+          String(w + 1),
+        ),
+      );
+    }
+  }
+  svg.appendChild(
+    svgEl(
+      "text",
+      { x: X1 + 4, y: TY + TH + 19, "font-size": "8.5", fill: "#64748b" },
+      "hét",
+    ),
+  );
+
+  // Kihagyott szünetek jelölése
+  cal.collapsed.forEach((c) => {
+    const bx = actX(c.pos).toFixed(2);
+    svg.appendChild(
+      svgEl("line", {
+        x1: bx,
+        y1: TY + TH + 8,
+        x2: bx,
+        y2: TY + TH + 25,
+        stroke: "#94a3b8",
+        "stroke-width": "1",
+        "stroke-dasharray": "2,2",
+      }),
+    );
+    svg.appendChild(
+      svgEl(
+        "text",
+        {
+          x: bx,
+          y: TY + TH + 36,
+          "font-size": "9",
+          "font-style": "italic",
+          "text-anchor": "middle",
+          fill: "#64748b",
+        },
+        "▲ " + c.name,
+      ),
+    );
+  });
+
+  // Hónapok skálája
+  cal.months.forEach((m, idx) => {
+    const mx0 = actX(m.startAct),
+      mx1 = actX(m.endAct);
+    svg.appendChild(
+      svgEl("line", {
+        x1: mx0.toFixed(2),
+        y1: TY - 24,
+        x2: mx0.toFixed(2),
+        y2: TY + TH,
+        stroke: idx === 0 ? "#0f172a" : "#64748b",
+        "stroke-width": idx === 0 ? "1.2" : "1.0",
+      }),
+    );
+    if (mx1 - mx0 >= 32) {
+      svg.appendChild(
+        svgEl(
+          "text",
+          {
+            x: ((mx0 + mx1) / 2).toFixed(2),
+            y: TY - 8,
+            "font-size": "11.5",
+            "font-weight": "600",
+            "text-anchor": "middle",
+            fill: "#0f172a",
+          },
+          m.name,
+        ),
+      );
+    }
+  });
+  svg.appendChild(
+    svgEl("line", {
+      x1: X1,
+      y1: TY - 24,
+      x2: X1,
+      y2: TY,
+      stroke: "#0f172a",
+      "stroke-width": "1.2",
+    }),
+  );
+  svg.appendChild(
+    svgEl("rect", {
+      x: X0,
+      y: TY,
+      width: BW,
+      height: TH,
+      fill: "none",
+      stroke: "#0f172a",
+      "stroke-width": "1.8",
+    }),
+  );
+
+  // Mai nap vezetővonala a két sáv között
+  svg.appendChild(
+    svgEl("line", {
+      x1: todayX.toFixed(2),
+      y1: TY,
+      x2: todayX.toFixed(2),
+      y2: MY + MH,
+      stroke: "#1d4ed8",
+      "stroke-width": "1.5",
+      "stroke-dasharray": "4,3",
+    }),
+  );
+  const propToday = Math.round(timeRatio * LIMIT);
+  const bX = clamp(todayX, X0 + 76, X1 - 76);
+  svg.appendChild(
+    svgEl("rect", {
+      x: (bX - 75).toFixed(2),
+      y: 202,
+      width: "150",
+      height: "22",
+      rx: "5",
+      fill: "#dbeafe",
+      stroke: "#3b82f6",
+      "stroke-width": "1",
+    }),
+  );
+  svg.appendChild(
+    svgEl(
+      "text",
+      {
+        x: bX.toFixed(2),
+        y: 217,
+        "font-size": "10.5",
+        "font-weight": "700",
+        "text-anchor": "middle",
+        fill: "#1e40af",
+      },
+      `MA: ${(timeRatio * 100).toFixed(1)}% (arányos: ${propToday} óra)`,
+    ),
+  );
+
+  // 2. ALSÓ SÁV: MULASZTOTT TANÓRÁK
+  svg.appendChild(
+    svgEl(
+      "text",
+      {
+        x: X0,
+        y: MY - 15,
+        "font-size": "13",
+        "font-weight": "700",
+        fill: "#0f172a",
+      },
+      "MULASZTOTT TANÓRÁK SZÁMA",
+    ),
+  );
+  svg.appendChild(
+    svgEl(
+      "text",
+      {
+        x: X1,
+        y: MY - 15,
+        "font-size": "11.5",
+        "text-anchor": "end",
+        fill: "#64748b",
+      },
+      `Jelenleg: ${missed} / ${LIMIT} óra (${((missed / LIMIT) * 100).toFixed(1)}%)`,
+    ),
+  );
+  svg.appendChild(
+    svgEl("rect", { x: X0, y: MY, width: BW, height: MH, fill: "#f8fafc" }),
+  );
+
+  // Várható év végi előrejelzés sraffozása (2. fülön)
+  if (
+    activeTab === "log" &&
+    pred &&
+    pred.hasData &&
+    pred.expected !== undefined &&
+    pred.expected > missed
+  ) {
+    const cx = hrX(missed),
+      px = hrX(pred.expected);
+    if (px > cx) {
+      svg.appendChild(
+        svgEl("rect", {
+          x: cx.toFixed(2),
+          y: MY,
+          width: (px - cx).toFixed(2),
+          height: MH,
+          fill: "url(#pHatch)",
+        }),
+      );
+      svg.appendChild(
+        svgEl("line", {
+          x1: px.toFixed(2),
+          y1: MY - 6,
+          x2: px.toFixed(2),
+          y2: MY + MH + 6,
+          stroke: warnProj ? "#d97706" : "#475569",
+          "stroke-width": "1.8",
+          "stroke-dasharray": "3,2",
+        }),
+      );
+      const anchor = px > X1 - 95 ? "end" : "middle";
+      svg.appendChild(
+        svgEl(
+          "text",
+          {
+            x: (px > X1 - 95 ? px - 4 : px).toFixed(2),
+            y: MY + MH + 42,
+            "font-size": "10",
+            "font-weight": "700",
+            "text-anchor": anchor,
+            fill: warnProj ? "#b45309" : "#475569",
+          },
+          `▲ Várható év vége: ~${pred.expected} óra`,
+        ),
+      );
+    }
+  }
+
+  // Aktuális mulasztott órák kitöltése
+  const mx = hrX(missed);
+  if (missed > 0) {
+    svg.appendChild(
+      svgEl("rect", {
+        x: X0,
+        y: MY,
+        width: (mx - X0).toFixed(2),
+        height: MH,
+        fill: isAhead ? "#fca5a5" : "#6ee7b7",
+      }),
+    );
+    svg.appendChild(
+      svgEl("line", {
+        x1: mx.toFixed(2),
+        y1: MY,
+        x2: mx.toFixed(2),
+        y2: MY + MH,
+        stroke: isAhead ? "#dc2626" : "#059669",
+        "stroke-width": "2.2",
+      }),
+    );
+  }
+
+  // 5 és 10 órás skálák
+  for (let h = 0; h <= LIMIT; h += 5) {
+    const x = hrX(h).toFixed(2),
+      is10 = h % 10 === 0,
+      is50 = h % 50 === 0;
+    if (h > 0 && h < LIMIT) {
+      svg.appendChild(
+        svgEl("line", {
+          x1: x,
+          y1: MY,
+          x2: x,
+          y2: MY + MH,
+          stroke: is10 ? "rgba(15,23,42,0.16)" : "rgba(15,23,42,0.07)",
+          "stroke-width": is10 ? (is50 ? "1.0" : "0.75") : "0.55",
+        }),
+      );
+    }
+    svg.appendChild(
+      svgEl("line", {
+        x1: x,
+        y1: MY - (is10 ? 6 : 3.5),
+        x2: x,
+        y2: MY,
+        stroke: is10 ? "#1e293b" : "#64748b",
+        "stroke-width": is10 ? "0.95" : "0.65",
+      }),
+    );
+    svg.appendChild(
+      svgEl("line", {
+        x1: x,
+        y1: MY + MH,
+        x2: x,
+        y2: MY + MH + (is10 ? 11 : 6),
+        stroke: is10 ? "#0f172a" : "#64748b",
+        "stroke-width": is10 ? "1.05" : "0.65",
+      }),
+    );
+    if (is10) {
+      svg.appendChild(
+        svgEl(
+          "text",
+          {
+            x,
+            y: MY + MH + 24,
+            "font-size": is50 ? "11" : "10",
+            "font-weight": is50 ? "700" : "500",
+            "text-anchor": "middle",
+            fill: "#0f172a",
+          },
+          String(h),
+        ),
+      );
+    }
+  }
+  svg.appendChild(
+    svgEl("rect", {
+      x: X0,
+      y: MY,
+      width: BW,
+      height: MH,
+      fill: "none",
+      stroke: "#0f172a",
+      "stroke-width": "1.8",
+    }),
+  );
+
+  box.appendChild(svg);
+}
+
+/** Render header subtitle, KPI strip and alert messages. */
+export function renderStatus(
+  cal: Calendar,
+  missed: number,
+  pred: Prediction,
+  activeTab: AppState["activeTab"],
+): void {
+  const { headerSub, kpis, messages } = computeStatus(
+    cal,
+    missed,
+    pred,
+    activeTab,
+  );
+
+  const headerSubEl = byId("header-sub");
+  if (headerSubEl) headerSubEl.textContent = headerSub;
+
+  const kpiStrip = byId("kpi-strip");
+  if (kpiStrip) {
+    kpiStrip.innerHTML = kpis
+      .map(
+        (k) => `<div class="kpi">${k.label}: <strong>${k.value}</strong></div>`,
+      )
+      .join("");
+  }
+
+  const alertsContainer = byId("alerts-container");
+  if (alertsContainer) {
+    alertsContainer.innerHTML = messages
+      .map(
+        (m) =>
+          `<div class="alert ${m.cls}"><span>${m.icon}</span><div>${m.txt}</div></div>`,
+      )
+      .join("");
+  }
+}
+
+/** Render the quick-pick date chips above the log form. */
+export function renderDateChips(cal: Calendar, cb: RenderCallbacks): void {
+  const inp = inputById("log-date");
+  if (!inp) return;
+  if (!inp.value) inp.value = cal.tISO;
+
+  const chips = computeDateChips(cal);
+
+  const wrap = byId("date-chips");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  chips.forEach((c) => {
+    const b = makeButton(
+      "chip" + (inp.value === c.iso ? " selected" : ""),
+      c.lbl,
+      () => {
+        inp.value = c.iso;
+        renderDateChips(cal, cb);
+      },
+    );
+    wrap.appendChild(b);
+  });
+}
+
+/** Render the log list, undo bar and prediction card. */
+export function renderLogs(
+  state: AppState,
+  cal: Calendar,
+  pred: Prediction,
+  lastDeleted: LogItem | null,
+  cb: RenderCallbacks,
+): void {
+  const list = byId("log-list");
+  if (!list) return;
+  const { sorted, sum } = sortedLogs(state.logs);
+
+  const logCount = byId("log-count");
+  const logSum = byId("log-sum");
+  if (logCount) logCount.textContent = `Rögzített napok (${sorted.length})`;
+  if (logSum) logSum.textContent = `Összesen: ${sum} óra`;
+
+  const undoWrap = byId("undo-wrap");
+  if (undoWrap) {
+    if (lastDeleted) {
+      undoWrap.innerHTML = `<div class="undo-bar"><span>Törölve: ${fmtHu(lastDeleted.date)} (${lastDeleted.hours} óra)</span><button type="button" id="btn-undo">Visszavonás</button></div>`;
+      const btnUndo = byId("btn-undo");
+      if (btnUndo) btnUndo.onclick = cb.onUndo;
+    } else {
+      undoWrap.innerHTML = "";
+    }
+  }
+
+  if (!sorted.length) {
+    list.innerHTML = `<div class="log-empty">Még nincs rögzített hiányzás. Válassz dátumot fent, és kattints egy óraszám gombra (pl. <strong>+6 óra</strong>)!</div>`;
+  } else {
+    list.innerHTML = "";
+    sorted.forEach((item) => {
+      const t = parseISO(item.date);
+      const out = t < cal.sUTC || t > cal.eUTC;
+      const note = out
+        ? `<span class="badge">tanéven kívül</span>`
+        : !cal.activeSet.has(item.date)
+          ? `<span class="badge">szünet / hétvége</span>`
+          : "";
+
+      const row = document.createElement("div");
+      row.className = "log-row";
+      row.innerHTML = `
+        <div><strong>${fmtHu(item.date)}</strong>${note}</div>
+        <div class="row-acts">
+          <button type="button" class="mini-btn" data-a="dec">−</button>
+          <span class="h-pill">${item.hours} óra</span>
+          <button type="button" class="mini-btn" data-a="inc">+</button>
+          <button type="button" class="mini-btn del" data-a="del" title="Törlés">×</button>
+        </div>
+      `;
+      const decBtn = row.querySelector(
+        '[data-a="dec"]',
+      ) as HTMLButtonElement | null;
+      const incBtn = row.querySelector(
+        '[data-a="inc"]',
+      ) as HTMLButtonElement | null;
+      const delBtn = row.querySelector(
+        '[data-a="del"]',
+      ) as HTMLButtonElement | null;
+      if (decBtn) decBtn.onclick = () => cb.onLogChange(item.date, -1);
+      if (incBtn) incBtn.onclick = () => cb.onLogChange(item.date, 1);
+      if (delBtn) delBtn.onclick = () => cb.onLogRemove(item.date);
+      list.appendChild(row);
+    });
+  }
+
+  // Előrejelző kártya
+  const pCard = byId("pred-panel");
+  if (!pCard) return;
+  if (!pred.hasData) {
+    pCard.innerHTML = `
+      <h3>Év végi előrejelzés</h3>
+      <div style="font-size:13.5px;color:var(--muted);padding:8px 0;">Rögzíts hiányzást a bal oldalon a tanév végi várható óraszám kiszámításához.</div>
+      <div class="pred-note"><strong>Modell:</strong> Aktív tanítási napokra vetített <em>Empirikus Bayes + utolsó 5 hetes trend + téli/tavaszi szezonalitás</em> és 85%-os kockázati sáv.</div>
+    `;
+  } else {
+    const col =
+      pred.expected !== undefined && pred.expected >= LIMIT
+        ? "var(--danger)"
+        : pred.upper85 !== undefined && pred.upper85 >= LIMIT
+          ? "var(--warn)"
+          : "var(--ok)";
+    const remAllow = Math.max(0, LIMIT - pred.totalLogged);
+    const safeWk =
+      pred.remDays !== undefined && pred.remDays > 0
+        ? ((remAllow / pred.remDays) * 5).toFixed(1)
+        : "0.0";
+    pCard.innerHTML = `
+      <h3>Várható év végi összesítés</h3>
+      <div class="pred-big" style="color:${col};">~${pred.expected} óra</div>
+      <div style="font-size:13px;color:var(--muted);">85%-os valószínűségi sáv: <strong>${pred.lower85} – ${pred.upper85} óra</strong></div>
+      <div class="pred-list">
+        <div class="pred-item"><span>Nyers lineáris vetítés:</span><strong>${pred.linear} óra</strong></div>
+        <div class="pred-item"><span>Modellezett ütem:</span><strong>${(pred.dailyRate !== undefined ? pred.dailyRate * 5 : 0).toFixed(1)} óra / tanítási hét</strong></div>
+        <div class="pred-item"><span>Hátralévő tanítási napok:</span><strong>${pred.remDays} nap</strong></div>
+        <div class="pred-item"><span>Maradék keret ${LIMIT}-ig:</span><strong>${remAllow} óra (max. ${safeWk} óra/hét)</strong></div>
+        ${pred.hitDate ? `<div class="pred-item" style="color:var(--danger);font-weight:700;"><span>${LIMIT} óra várható elérése:</span><strong>${fmtHu(pred.hitDate)}</strong></div>` : ""}
+      </div>
+      <div class="pred-note">A becslés ötvözi a teljes tanéves Bayes-stabilizált rátát, az utolsó 5 tanítási hét trendjét és a szezonális megbetegedési görbét.</div>
+    `;
+  }
+}
+
+/** Render the vacations config table. */
+export function renderVacations(state: AppState, cb: RenderCallbacks): void {
+  const cfgStart = inputById("cfg-start");
+  const cfgEnd = inputById("cfg-end");
+  if (cfgStart) cfgStart.value = state.schoolStart;
+  if (cfgEnd) cfgEnd.value = state.schoolEnd;
+  const tb = byId("vac-tbody");
+  if (!tb) return;
+  tb.innerHTML = "";
+
+  state.vacations.forEach((v, idx) => {
+    const tr = document.createElement("tr");
+    const safeName = String(v.name || "").replace(/"/g, "&quot;");
+    tr.innerHTML = `
+      <td><input type="text" value="${safeName}" data-f="name"></td>
+      <td><input type="date" value="${v.start || ""}" data-f="start"></td>
+      <td><input type="date" value="${v.end || ""}" data-f="end"></td>
+      <td style="text-align:right;"><button type="button" class="mini-btn del">×</button></td>
+    `;
+    tr.querySelectorAll("input").forEach((inp) => {
+      inp.onchange = (e) => {
+        const target = e.target as HTMLInputElement;
+        const f = target.getAttribute("data-f") as "name" | "start" | "end";
+        if (f) cb.onVacationChange(idx, f, target.value);
+      };
+    });
+    const delBtn = tr.querySelector(".del") as HTMLButtonElement | null;
+    if (delBtn) delBtn.onclick = () => cb.onVacationRemove(idx);
+    tb.appendChild(tr);
+  });
+}
+
+/** Sync tab buttons and panel visibility with the active tab. */
+export function renderTabs(activeTab: AppState["activeTab"]): void {
+  document
+    .querySelectorAll(".tab-btn")
+    .forEach((b) =>
+      b.classList.toggle("active", b.getAttribute("data-tab") === activeTab),
+    );
+  const panelSummary = byId("panel-summary");
+  const panelLog = byId("panel-log");
+  const panelVacations = byId("panel-vacations");
+  if (panelSummary)
+    panelSummary.classList.toggle("active", activeTab === "summary");
+  if (panelLog) panelLog.classList.toggle("active", activeTab === "log");
+  if (panelVacations)
+    panelVacations.classList.toggle("active", activeTab === "vacations");
+}
+
+/** Sync the summary-mode hours input/slider with state. */
+export function renderSummaryInputs(summaryHours: number): void {
+  const sumInp = inputById("sum-input");
+  const sumSld = inputById("sum-slider");
+  if (sumInp) sumInp.value = String(summaryHours);
+  if (sumSld) sumSld.value = String(summaryHours);
+}

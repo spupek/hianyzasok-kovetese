@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Interaktív Tanév és Hiányzás Követő – 2026/2027</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="card header">
+        <div>
+          <h1>Tanév és mulasztott tanórák követése</h1>
+          <div class="sub" id="header-sub">
+            Aktív tanítási hetek (szünetek nélkül)
+          </div>
+        </div>
+        <div class="actions no-print">
+          <button class="btn-sec" onclick="window.print()">
+            Nyomtatás (A4 fekvő)
+          </button>
+          <button class="btn-danger-out" id="btn-clear-storage">
+            Local Storage törlése
+          </button>
+        </div>
+      </header>
+
+      <section class="card gauge-wrap">
+        <div class="kpis" id="kpi-strip"></div>
+        <div id="gauge-container"></div>
+        <div class="alerts" id="alerts-container"></div>
+      </section>
+
+      <section class="card no-print">
+        <nav class="tabs-nav">
+          <button class="tab-btn" data-tab="summary">
+            1. Egyszerű összesítés (0–<span id="limit-display"></span>)
+          </button>
+          <button class="tab-btn" data-tab="log">
+            2. Tételes napló és előrejelzés
+          </button>
+          <button class="tab-btn" data-tab="vacations">
+            Szünetek beállítása
+          </button>
+        </nav>
+
+        <!-- 1. FÜL: EGYSZERŰ ÖSSZESÍTÉS -->
+        <div class="tab-panel" id="panel-summary">
+          <div class="sum-row">
+            <div class="stepper">
+              <button class="step-btn" data-delta="-5">-5</button>
+              <button class="step-btn" data-delta="-1">-1</button>
+              <input
+                type="number"
+                id="sum-input"
+                min="0"
+                max="250"
+                step="1"
+                value="0"
+                data-limit-bound
+              />
+              <button class="step-btn" data-delta="1">+1</button>
+              <button class="step-btn" data-delta="5">+5</button>
+            </div>
+            <div class="slider-box">
+              <span style="font-size: 12.5px; color: var(--muted)">0</span>
+              <input
+                type="range"
+                id="sum-slider"
+                min="0"
+                max="250"
+                step="1"
+                value="0"
+                data-limit-bound
+              />
+              <span style="font-size: 12.5px; color: var(--muted)"
+                ><span id="limit-display-2"></span> óra</span
+              >
+            </div>
+          </div>
+          <p style="margin: 10px 0 0; font-size: 13px; color: var(--muted)">
+            Állítsd be az eddig mulasztott összes tanóra számát (0–<span
+              id="limit-display-3"
+            ></span
+            >). Az alsó sáv azonnal kiszíneződik, és figyelmeztet, ha megelőzi a
+            mai napig eltelt tanítási idő sávját.
+          </p>
+        </div>
+
+        <!-- 2. FÜL: TÉTELES NAPLÓ & ELŐREJELZÉS -->
+        <div class="tab-panel" id="panel-log">
+          <div class="tab2-grid">
+            <div>
+              <div class="quick-box">
+                <div class="quick-title">
+                  Gyors rögzítés (1 kattintás az óraszámra)
+                </div>
+                <div class="date-bar">
+                  <input type="date" id="log-date" />
+                  <div
+                    id="date-chips"
+                    style="display: flex; flex-wrap: wrap; gap: 5px"
+                  ></div>
+                </div>
+                <div class="hour-grid" id="preset-hours"></div>
+                <div class="custom-inline">
+                  <span>Egyéb óraszám a kiválasztott naphoz:</span>
+                  <input
+                    type="number"
+                    id="custom-hours"
+                    min="1"
+                    max="12"
+                    value="6"
+                  />
+                  <button class="btn-pri" id="btn-add-custom">Hozzáadás</button>
+                </div>
+              </div>
+
+              <div id="undo-wrap"></div>
+              <div class="log-head">
+                <span id="log-count">Rögzített napok (0)</span>
+                <span id="log-sum">Összesen: 0 óra</span>
+              </div>
+              <div class="log-list" id="log-list"></div>
+            </div>
+
+            <div class="pred-card" id="pred-panel"></div>
+          </div>
+        </div>
+
+        <!-- 3. FÜL: SZÜNETEK KONFIGURÁCIÓJA -->
+        <div class="tab-panel" id="panel-vacations">
+          <div class="cfg-top">
+            <label class="field">
+              <span>Tanév első tanítási napja</span>
+              <input type="date" id="cfg-start" />
+            </label>
+            <label class="field">
+              <span>Tanév utolsó tanítási napja</span>
+              <input type="date" id="cfg-end" />
+            </label>
+            <div style="margin-left: auto">
+              <button class="btn-sec" id="btn-reset-vac">
+                Alapértelmezett 2026/2027 visszaállítása
+              </button>
+            </div>
+          </div>
+
+          <table class="vac-table">
+            <thead>
+              <tr>
+                <th style="width: 40%">
+                  Szünet / munkaszüneti nap megnevezése
+                </th>
+                <th style="width: 25%">Kezdete (első nap)</th>
+                <th style="width: 25%">Vége (utolsó nap)</th>
+                <th style="width: 10%; text-align: right">Törlés</th>
+              </tr>
+            </thead>
+            <tbody id="vac-tbody"></tbody>
+          </table>
+
+          <button class="btn-pri" id="btn-add-vac">
+            + Új szünet / tanítás nélküli nap hozzáadása
+          </button>
+          <p style="margin: 10px 0 0; font-size: 12.5px; color: var(--muted)">
+            Egynapos ünnep vagy tanítás nélküli munkanap esetén a kezdő és a
+            záró dátum legyen azonos. A beállítások automatikusan mentődnek a
+            Local Storage-ba.
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./bundle.js"></script>
+  </body>
+</html>
