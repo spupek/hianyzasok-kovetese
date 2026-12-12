@@ -30,19 +30,41 @@ jobs:
     if: contains(github.event.pull_request.labels.*.name, 'preview') && github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      # IMPORTANT: a GitHub Pages deployment via actions/deploy-pages
+      # REPLACES the entire site content. So the preview artifact must
+      # also contain the production site at its root, otherwise deploying
+      # a preview would wipe out https://<owner>.github.io/<repo>/.
+      - name: Checkout main
         uses: actions/checkout@v6
+        with:
+          ref: main
+          path: main-src
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: main-src/package-lock.json
+
+      - name: Build main site
+        working-directory: main-src
+        run: |
+          npm ci
+          npm run build
+
+      - name: Stash main build
+        # Stash OUTSIDE the workspace: the next checkout cleans the
+        # workspace by default and would delete anything we keep here.
+        run: cp -r main-src/dist "$RUNNER_TEMP/dist-main"
+
+      - name: Checkout PR branch
+        uses: actions/checkout@v6
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build
+      - name: Build PR
         run: npm run build
 
       - name: Configure Pages
@@ -50,9 +72,11 @@ jobs:
 
       - name: Prepare preview folder
         run: |
-          # Each PR gets its own subfolder so previews don't overwrite
-          # each other or the production site.
+          # The artifact root keeps the production site intact, and each
+          # PR gets its own subfolder so previews don't overwrite each
+          # other or the production site.
           mkdir -p dist-preview/pr-${{ github.event.pull_request.number }}
+          cp -r "$RUNNER_TEMP/dist-main/." dist-preview/
           cp -r dist/. dist-preview/pr-${{ github.event.pull_request.number }}/
 
       - name: Upload preview artifact

@@ -10,17 +10,25 @@
     <div class="app">
       <header class="card header">
         <div>
-          <h1>Tanév és mulasztott tanórák követése</h1>
-          <div class="sub" id="header-sub">
+          <h1 data-i18n="header.title">Tanév és mulasztott tanórák követése</h1>
+          <div class="sub" id="header-sub" data-i18n="header.sub">
             Aktív tanítási hetek (szünetek nélkül)
           </div>
         </div>
         <div class="actions no-print">
-          <button class="btn-sec" onclick="window.print()">
+          <button
+            class="btn-sec"
+            onclick="window.print()"
+            data-i18n="btn.print"
+          >
             Nyomtatás (A4 fekvő)
           </button>
-          <button class="btn-danger-out" id="btn-clear-storage">
-            Local Storage törlése
+          <button
+            class="btn-danger-out"
+            id="btn-clear-storage"
+            data-i18n="btn.clear"
+          >
+            Adatok törlése
           </button>
         </div>
       </header>
@@ -33,13 +41,17 @@
 
       <section class="card no-print">
         <nav class="tabs-nav">
-          <button class="tab-btn" data-tab="summary">
+          <button class="tab-btn" data-tab="summary" data-i18n="tab.summary">
             1. Egyszerű összesítés (0–<span id="limit-display"></span>)
           </button>
-          <button class="tab-btn" data-tab="log">
+          <button class="tab-btn" data-tab="log" data-i18n="tab.log">
             2. Tételes napló és előrejelzés
           </button>
-          <button class="tab-btn" data-tab="vacations">
+          <button
+            class="tab-btn"
+            data-tab="vacations"
+            data-i18n="tab.vacations"
+          >
             Szünetek beállítása
           </button>
         </nav>
@@ -74,11 +86,20 @@
                 data-limit-bound
               />
               <span style="font-size: 12.5px; color: var(--muted)"
-                ><span id="limit-display-2"></span> óra</span
+                ><span id="limit-display-2"></span>
+                <span
+                  data-i18n="summary.hoursSuffix"
+                  data-i18n-params='{"limit":"#limit-display-2"}'
+                  >{limit} óra</span
+                ></span
               >
             </div>
           </div>
-          <p style="margin: 10px 0 0; font-size: 13px; color: var(--muted)">
+          <p
+            style="margin: 10px 0 0; font-size: 13px; color: var(--muted)"
+            data-i18n="summary.hint"
+            data-i18n-params='{"limit":"#limit-display-3"}'
+          >
             Állítsd be az eddig mulasztott összes tanóra számát (0–<span
               id="limit-display-3"
             ></span
@@ -92,7 +113,7 @@
           <div class="tab2-grid">
             <div>
               <div class="quick-box">
-                <div class="quick-title">
+                <div class="quick-title" data-i18n="log.quickTitle">
                   Gyors rögzítés (1 kattintás az óraszámra)
                 </div>
                 <div class="date-bar">
@@ -104,7 +125,9 @@
                 </div>
                 <div class="hour-grid" id="preset-hours"></div>
                 <div class="custom-inline">
-                  <span>Egyéb óraszám a kiválasztott naphoz:</span>
+                  <span data-i18n="log.customHours"
+                    >Egyéb óraszám a kiválasztott naphoz:</span
+                  >
                   <input
                     type="number"
                     id="custom-hours"
@@ -112,14 +135,30 @@
                     max="12"
                     value="6"
                   />
-                  <button class="btn-pri" id="btn-add-custom">Hozzáadás</button>
+                  <button
+                    class="btn-pri"
+                    id="btn-add-custom"
+                    data-i18n="log.add"
+                  >
+                    Hozzáadás
+                  </button>
                 </div>
               </div>
 
               <div id="undo-wrap"></div>
               <div class="log-head">
-                <span id="log-count">Rögzített napok (0)</span>
-                <span id="log-sum">Összesen: 0 óra</span>
+                <span
+                  id="log-count"
+                  data-i18n="log.count"
+                  data-i18n-params='{"n":0}'
+                  >Rögzített napok (0)</span
+                >
+                <span
+                  id="log-sum"
+                  data-i18n="log.sum"
+                  data-i18n-params='{"sum":0}'
+                  >Összesen: 0 óra</span
+                >
               </div>
               <div class="log-list" id="log-list"></div>
             </div>
@@ -132,15 +171,15 @@
         <div class="tab-panel" id="panel-vacations">
           <div class="cfg-top">
             <label class="field">
-              <span>Tanév első tanítási napja</span>
+              <span data-i18n="vac.startLabel">Tanév első tanítási napja</span>
               <input type="date" id="cfg-start" />
             </label>
             <label class="field">
-              <span>Tanév utolsó tanítási napja</span>
+              <span data-i18n="vac.endLabel">Tanév utolsó tanítási napja</span>
               <input type="date" id="cfg-end" />
             </label>
             <div style="margin-left: auto">
-              <button class="btn-sec" id="btn-reset-vac">
+              <button class="btn-sec" id="btn-reset-vac" data-i18n="vac.reset">
                 Alapértelmezett 2026/2027 visszaállítása
               </button>
             </div>
@@ -149,24 +188,36 @@
           <table class="vac-table">
             <thead>
               <tr>
-                <th style="width: 40%">
+                <th style="width: 40%" data-i18n="vac.colName">
                   Szünet / munkaszüneti nap megnevezése
                 </th>
-                <th style="width: 25%">Kezdete (első nap)</th>
-                <th style="width: 25%">Vége (utolsó nap)</th>
-                <th style="width: 10%; text-align: right">Törlés</th>
+                <th style="width: 25%" data-i18n="vac.colStart">
+                  Kezdete (első nap)
+                </th>
+                <th style="width: 25%" data-i18n="vac.colEnd">
+                  Vége (utolsó nap)
+                </th>
+                <th
+                  style="width: 10%; text-align: right"
+                  data-i18n="vac.colRemove"
+                >
+                  Törlés
+                </th>
               </tr>
             </thead>
             <tbody id="vac-tbody"></tbody>
           </table>
 
-          <button class="btn-pri" id="btn-add-vac">
+          <button class="btn-pri" id="btn-add-vac" data-i18n="vac.add">
             + Új szünet / tanítás nélküli nap hozzáadása
           </button>
-          <p style="margin: 10px 0 0; font-size: 12.5px; color: var(--muted)">
+          <p
+            style="margin: 10px 0 0; font-size: 12.5px; color: var(--muted)"
+            data-i18n="vac.hint"
+          >
             Egynapos ünnep vagy tanítás nélküli munkanap esetén a kezdő és a
             záró dátum legyen azonos. A beállítások automatikusan mentődnek a
-            Local Storage-ba.
+            böngészőbe.
           </p>
         </div>
       </section>

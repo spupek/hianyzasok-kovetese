@@ -1,6 +1,7 @@
 // Business logic: application state – defaults, persistence, and mutations.
 // The only module that touches localStorage.
 import { LIMIT, STORAGE_KEY } from "../constants.js";
+import { t } from "../i18n/index.js";
 import { clamp } from "../utils/dom.js";
 import type { AppState, Config, LogItem, TabId } from "./types.js";
 
@@ -152,7 +153,7 @@ export function removeVacation(state: AppState, idx: number): void {
 export function addVacation(state: AppState, dateISO: string): void {
   state.vacations.push({
     id: "v_" + Date.now(),
-    name: "Új szünet / tanítás nélküli nap",
+    name: t("vac.newName"),
     start: dateISO,
     end: dateISO,
   });

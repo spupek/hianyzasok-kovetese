@@ -3,6 +3,7 @@
 // and DOM rendering in src/ui/render.ts.
 
 import { LIMIT } from "./constants.js";
+import { t, type MessageKey } from "./i18n/index.js";
 import { todayISO } from "./utils/date.js";
 import { byId, clamp, inputById } from "./utils/dom.js";
 import { buildCalendar } from "./domain/calendar.js";
@@ -100,6 +101,33 @@ const callbacks: RenderCallbacks = {
   },
 };
 
+// Apply i18n messages to static elements marked with data-i18n attributes.
+// Optional data-i18n-params maps placeholder names to selector IDs whose
+// textContent is used as the param value (e.g. the LIMIT display spans).
+// Must run AFTER the LIMIT display values are populated.
+function applyStaticI18n(): void {
+  document.title = t("page.title");
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n") as MessageKey | null;
+    if (!key) return;
+    let params: Record<string, string | number> | undefined;
+    const paramsAttr = el.getAttribute("data-i18n-params");
+    if (paramsAttr) {
+      try {
+        const raw = JSON.parse(paramsAttr) as Record<string, string>;
+        params = {};
+        for (const [name, selector] of Object.entries(raw)) {
+          const ref = document.querySelector(selector);
+          params[name] = ref?.textContent ?? "";
+        }
+      } catch {
+        // Ignore malformed params; fall back to the raw message.
+      }
+    }
+    el.textContent = t(key, params);
+  });
+}
+
 // Eseménykezelők inicializálása
 function init(): void {
   // Populate LIMIT-derived display values in the HTML
@@ -112,6 +140,8 @@ function init(): void {
   document.querySelectorAll("[data-limit-bound]").forEach((el) => {
     (el as HTMLInputElement).max = limitStr;
   });
+
+  applyStaticI18n();
 
   document.querySelectorAll(".tab-btn").forEach((b) => {
     (b as HTMLButtonElement).onclick = () => {
@@ -158,7 +188,7 @@ function init(): void {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "hour-btn";
-      b.textContent = `+${h} óra`;
+      b.textContent = t("log.presetHours", { h });
       (b as HTMLButtonElement).onclick = () => {
         const logDate = inputById("log-date");
         addLog(state, logDate?.value || todayISO(), h);
@@ -227,19 +257,19 @@ function init(): void {
     clrBtn.onclick = () => {
       if (!clearPending) {
         clearPending = true;
-        clrBtn.textContent = "Biztosan törlöd? (Kattints újra)";
+        clrBtn.textContent = t("btn.clearConfirm");
         clrBtn.className = "btn-danger-full";
         if (clearTimer) clearTimeout(clearTimer);
         clearTimer = setTimeout(() => {
           clearPending = false;
-          clrBtn.textContent = "Local Storage törlése";
+          clrBtn.textContent = t("btn.clear");
           clrBtn.className = "btn-danger-out";
         }, 4000);
         return;
       }
       clearPending = false;
       if (clearTimer) clearTimeout(clearTimer);
-      clrBtn.textContent = "Local Storage törlése";
+      clrBtn.textContent = t("btn.clear");
       clrBtn.className = "btn-danger-out";
       clearState();
       lastDeleted = null;
