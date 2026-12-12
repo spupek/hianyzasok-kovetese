@@ -1,6 +1,7 @@
 // Business logic: derived display values (status messages, date chips).
 // Pure functions – no DOM, no global state.
 import { LIMIT } from "../constants.js";
+import { t } from "../i18n/index.js";
 import { fmtHu, toISO } from "../utils/date.js";
 import { DAY_MS } from "../constants.js";
 import type { Calendar, LogItem, Prediction, TabId } from "./types.js";
@@ -27,21 +28,27 @@ export function computeStatus(
   const missPct = (missed / LIMIT) * 100;
   const allowedNow = (cal.elapsed / N) * LIMIT;
 
-  const headerSub = `Tanítási év: ${fmtHu(cal.tISO)} – ${fmtHu(toISO(cal.eUTC))} | Aktív tanítási hetek (szünetek nélkül)`;
+  const headerSub = t("status.headerSub", {
+    start: fmtHu(cal.tISO),
+    end: fmtHu(toISO(cal.eUTC)),
+  });
 
   const modeTxt =
-    activeTab === "summary" ? "Egyszerű összesítő" : "Tételes napló";
+    activeTab === "summary" ? t("status.modeSummary") : t("status.modeLog");
   const kpis = [
-    { label: "Mai dátum", value: fmtHu(cal.tISO) },
+    { label: t("status.kpiToday"), value: fmtHu(cal.tISO) },
     {
-      label: "Eltelt tanítási nap",
+      label: t("status.kpiElapsed"),
       value: `${cal.elapsed} / ${cal.totalActive} (${timePct.toFixed(1)}%)`,
     },
     {
-      label: `Mulasztott órák (${modeTxt})`,
+      label: t("status.kpiMissed", { mode: modeTxt }),
       value: `${missed} / ${LIMIT} óra (${missPct.toFixed(1)}%)`,
     },
-    { label: "Időarányos határ ma", value: `${Math.floor(allowedNow)} óra` },
+    {
+      label: t("status.kpiAllowed"),
+      value: t("status.kpiAllowedValue", { hours: Math.floor(allowedNow) }),
+    },
   ];
 
   const messages: StatusMessage[] = [];
@@ -49,39 +56,59 @@ export function computeStatus(
     messages.push({
       cls: "danger",
       icon: "⛔",
-      txt: `<strong>Elérte vagy meghaladta a ${LIMIT} órás korlátot!</strong> Jelenlegi mulasztás: <strong>${missed} óra</strong>.`,
+      txt: t("status.msgLimitExceeded", { limit: LIMIT, missed }),
     });
   } else if (missed > 0 && missPct > timePct + 0.01) {
     const over = (missed - allowedNow).toFixed(1);
     messages.push({
       cls: "danger",
       icon: "⚠️",
-      txt: `<strong>Figyelmeztetés – a mulasztási sáv megelőzte a tanítási idő sávját!</strong> A tanítási idő <strong>${timePct.toFixed(1)}%-a</strong> telt el, de a ${LIMIT} órás keretnek már <strong>${missPct.toFixed(1)}%-a (${missed} óra)</strong> elfogyott (${over} órával az időarányos szint felett).`,
+      txt: t("status.msgAhead", {
+        timePct: timePct.toFixed(1),
+        limit: LIMIT,
+        missPct: missPct.toFixed(1),
+        missed,
+        over,
+      }),
     });
   } else {
     const margin = Math.max(0, Math.floor(allowedNow - missed));
     messages.push({
       cls: "ok",
       icon: "✅",
-      txt: `<strong>Időarányos sávon belül:</strong> A hiányzások aránya (${missPct.toFixed(1)}%) nem előzi meg az eltelt tanítási időt (${timePct.toFixed(1)}%). Tartalék a mai időarányos szinthez képest: <strong>${margin} óra</strong>.`,
+      txt: t("status.msgOk", {
+        missPct: missPct.toFixed(1),
+        timePct: timePct.toFixed(1),
+        margin,
+      }),
     });
   }
 
   if (activeTab === "log" && pred && pred.hasData) {
     if (pred.expected !== undefined && pred.expected >= LIMIT) {
       const hitStr = pred.hitDate
-        ? ` Becsült elérés dátuma: <strong>${fmtHu(pred.hitDate)}</strong>.`
+        ? t("status.msgPredHitDate", { date: fmtHu(pred.hitDate) })
         : "";
       messages.push({
         cls: "danger",
         icon: "📈",
-        txt: `<strong>Előrejelzési riasztás (${LIMIT}+ óra):</strong> A naplózott hiányzások alapján a tanév végéig várhatóan <strong>~${pred.expected} mulasztott óra</strong> (85%-os sáv: ${pred.lower85}–${pred.upper85} óra) gyűlik össze, így a ${LIMIT} órás limit elérhető!${hitStr}`,
+        txt:
+          t("status.msgPredHit", {
+            limit: LIMIT,
+            expected: pred.expected ?? 0,
+            lower: pred.lower85 ?? 0,
+            upper: pred.upper85 ?? 0,
+          }) + hitStr,
       });
     } else if (pred.upper85 !== undefined && pred.upper85 >= LIMIT) {
       messages.push({
         cls: "warn",
         icon: "⚡",
-        txt: `<strong>Előrejelzési elővigyázatosság:</strong> A várható év végi érték <strong>~${pred.expected} óra</strong>, de a felső kockázati sáv (<strong>${pred.upper85} óra</strong>) eléri a ${LIMIT} órát egy hosszabb betegséghullám esetén.`,
+        txt: t("status.msgPredWarn", {
+          expected: pred.expected ?? 0,
+          upper: pred.upper85 ?? 0,
+          limit: LIMIT,
+        }),
       });
     }
   }
@@ -97,8 +124,8 @@ export interface DateChip {
 /** Build the quick-pick date chips (today, yesterday, recent active days). */
 export function computeDateChips(cal: Calendar): DateChip[] {
   const chips: DateChip[] = [
-    { iso: cal.tISO, lbl: "Ma" },
-    { iso: toISO(cal.tUTC - DAY_MS), lbl: "Tegnap" },
+    { iso: cal.tISO, lbl: t("chip.today") },
+    { iso: toISO(cal.tUTC - DAY_MS), lbl: t("chip.yesterday") },
   ];
   const seen = new Set(chips.map((c) => c.iso));
   cal.activeDays

@@ -1,5 +1,6 @@
 // Rendering layer: turns domain data into DOM/SVG. No business logic here.
 import { LIMIT } from "../constants.js";
+import { t } from "../i18n/index.js";
 import { fmtHu, parseISO } from "../utils/date.js";
 import { byId, clamp, inputById, makeButton, svgEl } from "../utils/dom.js";
 import {
@@ -101,7 +102,7 @@ export function renderGauge(
         "font-weight": "700",
         fill: "#0f172a",
       },
-      "ELTELT TANÍTÁSI IDŐ A TANÉVBŐL (SZÜNETEK NÉLKÜL)",
+      t("gauge.title"),
     ),
   );
   svg.appendChild(
@@ -114,7 +115,10 @@ export function renderGauge(
         "text-anchor": "end",
         fill: "#64748b",
       },
-      `${Math.max(0, cal.weekStarts.length - 1)} tanítási hét (${cal.totalActive} tanítási nap)`,
+      t("gauge.weeks", {
+        n: Math.max(0, cal.weekStarts.length - 1),
+        days: cal.totalActive,
+      }),
     ),
   );
 
@@ -184,7 +188,7 @@ export function renderGauge(
     svgEl(
       "text",
       { x: X1 + 4, y: TY + TH + 19, "font-size": "8.5", fill: "#64748b" },
-      "hét",
+      t("gauge.weekUnit"),
     ),
   );
 
@@ -308,7 +312,10 @@ export function renderGauge(
         "text-anchor": "middle",
         fill: "#1e40af",
       },
-      `MA: ${(timeRatio * 100).toFixed(1)}% (arányos: ${propToday} óra)`,
+      t("gauge.today", {
+        pct: (timeRatio * 100).toFixed(1),
+        hours: propToday,
+      }),
     ),
   );
 
@@ -323,7 +330,7 @@ export function renderGauge(
         "font-weight": "700",
         fill: "#0f172a",
       },
-      "MULASZTOTT TANÓRÁK SZÁMA",
+      t("gauge.missedTitle"),
     ),
   );
   svg.appendChild(
@@ -336,7 +343,11 @@ export function renderGauge(
         "text-anchor": "end",
         fill: "#64748b",
       },
-      `Jelenleg: ${missed} / ${LIMIT} óra (${((missed / LIMIT) * 100).toFixed(1)}%)`,
+      t("gauge.missedNow", {
+        missed,
+        limit: LIMIT,
+        pct: ((missed / LIMIT) * 100).toFixed(1),
+      }),
     ),
   );
   svg.appendChild(
@@ -386,7 +397,7 @@ export function renderGauge(
             "text-anchor": anchor,
             fill: warnProj ? "#b45309" : "#475569",
           },
-          `▲ Várható év vége: ~${pred.expected} óra`,
+          t("gauge.expectedEnd", { hours: pred.expected }),
         ),
       );
     }
@@ -560,13 +571,13 @@ export function renderLogs(
 
   const logCount = byId("log-count");
   const logSum = byId("log-sum");
-  if (logCount) logCount.textContent = `Rögzített napok (${sorted.length})`;
-  if (logSum) logSum.textContent = `Összesen: ${sum} óra`;
+  if (logCount) logCount.textContent = t("log.count", { n: sorted.length });
+  if (logSum) logSum.textContent = t("log.sum", { sum });
 
   const undoWrap = byId("undo-wrap");
   if (undoWrap) {
     if (lastDeleted) {
-      undoWrap.innerHTML = `<div class="undo-bar"><span>Törölve: ${fmtHu(lastDeleted.date)} (${lastDeleted.hours} óra)</span><button type="button" id="btn-undo">Visszavonás</button></div>`;
+      undoWrap.innerHTML = `<div class="undo-bar"><span>${t("log.undoBar", { date: fmtHu(lastDeleted.date), hours: lastDeleted.hours })}</span><button type="button" id="btn-undo">${t("log.undo")}</button></div>`;
       const btnUndo = byId("btn-undo");
       if (btnUndo) btnUndo.onclick = cb.onUndo;
     } else {
@@ -575,16 +586,16 @@ export function renderLogs(
   }
 
   if (!sorted.length) {
-    list.innerHTML = `<div class="log-empty">Még nincs rögzített hiányzás. Válassz dátumot fent, és kattints egy óraszám gombra (pl. <strong>+6 óra</strong>)!</div>`;
+    list.innerHTML = `<div class="log-empty">${t("log.empty")}</div>`;
   } else {
     list.innerHTML = "";
     sorted.forEach((item) => {
-      const t = parseISO(item.date);
-      const out = t < cal.sUTC || t > cal.eUTC;
+      const itemTs = parseISO(item.date);
+      const out = itemTs < cal.sUTC || itemTs > cal.eUTC;
       const note = out
-        ? `<span class="badge">tanéven kívül</span>`
+        ? `<span class="badge">${t("log.badgeOutside")}</span>`
         : !cal.activeSet.has(item.date)
-          ? `<span class="badge">szünet / hétvége</span>`
+          ? `<span class="badge">${t("log.badgeInactive")}</span>`
           : "";
 
       const row = document.createElement("div");
@@ -593,9 +604,9 @@ export function renderLogs(
         <div><strong>${fmtHu(item.date)}</strong>${note}</div>
         <div class="row-acts">
           <button type="button" class="mini-btn" data-a="dec">−</button>
-          <span class="h-pill">${item.hours} óra</span>
+          <span class="h-pill">${t("log.hours", { h: item.hours })}</span>
           <button type="button" class="mini-btn" data-a="inc">+</button>
-          <button type="button" class="mini-btn del" data-a="del" title="Törlés">×</button>
+          <button type="button" class="mini-btn del" data-a="del" title="${t("log.remove")}">×</button>
         </div>
       `;
       const decBtn = row.querySelector(
@@ -619,9 +630,9 @@ export function renderLogs(
   if (!pCard) return;
   if (!pred.hasData) {
     pCard.innerHTML = `
-      <h3>Év végi előrejelzés</h3>
-      <div style="font-size:13.5px;color:var(--muted);padding:8px 0;">Rögzíts hiányzást a bal oldalon a tanév végi várható óraszám kiszámításához.</div>
-      <div class="pred-note"><strong>Modell:</strong> Aktív tanítási napokra vetített <em>Empirikus Bayes + utolsó 5 hetes trend + téli/tavaszi szezonalitás</em> és 85%-os kockázati sáv.</div>
+      <h3>${t("pred.titleEmpty")}</h3>
+      <div style="font-size:13.5px;color:var(--muted);padding:8px 0;">${t("pred.emptyHint")}</div>
+      <div class="pred-note">${t("pred.modelNote")}</div>
     `;
   } else {
     const col =
@@ -636,17 +647,17 @@ export function renderLogs(
         ? ((remAllow / pred.remDays) * 5).toFixed(1)
         : "0.0";
     pCard.innerHTML = `
-      <h3>Várható év végi összesítés</h3>
-      <div class="pred-big" style="color:${col};">~${pred.expected} óra</div>
-      <div style="font-size:13px;color:var(--muted);">85%-os valószínűségi sáv: <strong>${pred.lower85} – ${pred.upper85} óra</strong></div>
+      <h3>${t("pred.title")}</h3>
+      <div class="pred-big" style="color:${col};">${t("pred.expected", { hours: pred.expected ?? 0 })}</div>
+      <div style="font-size:13px;color:var(--muted);">${t("pred.band85")} <strong>${t("pred.band85Value", { lower: pred.lower85 ?? 0, upper: pred.upper85 ?? 0 })}</strong></div>
       <div class="pred-list">
-        <div class="pred-item"><span>Nyers lineáris vetítés:</span><strong>${pred.linear} óra</strong></div>
-        <div class="pred-item"><span>Modellezett ütem:</span><strong>${(pred.dailyRate !== undefined ? pred.dailyRate * 5 : 0).toFixed(1)} óra / tanítási hét</strong></div>
-        <div class="pred-item"><span>Hátralévő tanítási napok:</span><strong>${pred.remDays} nap</strong></div>
-        <div class="pred-item"><span>Maradék keret ${LIMIT}-ig:</span><strong>${remAllow} óra (max. ${safeWk} óra/hét)</strong></div>
-        ${pred.hitDate ? `<div class="pred-item" style="color:var(--danger);font-weight:700;"><span>${LIMIT} óra várható elérése:</span><strong>${fmtHu(pred.hitDate)}</strong></div>` : ""}
+        <div class="pred-item"><span>${t("pred.linear")}</span><strong>${pred.linear} óra</strong></div>
+        <div class="pred-item"><span>${t("pred.modelledRate")}</span><strong>${t("pred.modelledRateValue", { rate: (pred.dailyRate !== undefined ? pred.dailyRate * 5 : 0).toFixed(1) })}</strong></div>
+        <div class="pred-item"><span>${t("pred.remDays")}</span><strong>${t("pred.remDaysValue", { n: pred.remDays ?? 0 })}</strong></div>
+        <div class="pred-item"><span>${t("pred.remAllow", { limit: LIMIT })}</span><strong>${t("pred.remAllowValue", { hours: remAllow, perWeek: safeWk })}</strong></div>
+        ${pred.hitDate ? `<div class="pred-item" style="color:var(--danger);font-weight:700;"><span>${t("pred.hitDate", { limit: LIMIT })}</span><strong>${fmtHu(pred.hitDate)}</strong></div>` : ""}
       </div>
-      <div class="pred-note">A becslés ötvözi a teljes tanéves Bayes-stabilizált rátát, az utolsó 5 tanítási hét trendjét és a szezonális megbetegedési görbét.</div>
+      <div class="pred-note">${t("pred.footerNote")}</div>
     `;
   }
 }
