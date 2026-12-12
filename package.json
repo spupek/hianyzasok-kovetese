@@ -10,7 +10,15 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:integration": "playwright test",
+    "bddgen": "bddgen",
+    "pretest:integration": "npm run build",
+    "test:integration": "bddgen && playwright test",
+    "pretest:smoke": "npm run build",
+    "test:smoke": "bddgen && playwright test --project=smoke",
+    "pretest:functional": "npm run build",
+    "test:functional": "bddgen && playwright test --project=functional",
+    "test:ui": "bddgen && playwright test --ui-host=0.0.0.0 --ui-port=9323",
+    "test:debug": "bddgen && playwright test --debug",
     "serve": "npm run build && npx http-server dist -p 8080 -c-1"
   },
   "devDependencies": {
@@ -19,6 +27,7 @@
     "eslint": "^9.15.0",
     "http-server": "^14.1.1",
     "jsdom": "^25.0.1",
+    "playwright-bdd": "^9.2.1",
     "prettier": "^3.4.0",
     "typescript": "^7.0.0",
     "vitest": "^2.1.0"

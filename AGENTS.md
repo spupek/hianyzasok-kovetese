@@ -19,7 +19,7 @@ This file provides guidelines and the most important rules for generative AI ass
    The project is intentionally lightweight: only TypeScript, esbuild, Vitest, Playwright. New packages only when justified, and consistent with the remaining functionality.
 
 4. **Tests are mandatory**  
-   Every new feature or significant modification must include a unit test (`*.spec.ts` under `src/`). Integration tests only with Playwright (`tests/`).
+   Every new feature or significant modification must include a unit test (`*.spec.ts` under `src/`). Integration tests are written in Gherkin (`features/*.feature`) and executed with Playwright BDD.
 
 5. **Don't write overengineered solutions**  
    The project is a static, simple web application. Don't introduce complex state management libraries, backends, databases, etc.
@@ -38,7 +38,8 @@ src/
   constants.ts   # constants
   index.html     # HTML entry
   styles.css     # styles
-tests/           # Playwright integration tests
+features/        # Gherkin feature files (integration tests)
+  step_definitions/  # Playwright step definitions
 ```
 
 - **Domain layer**: all functions are pure, no side effects.
@@ -60,7 +61,11 @@ tests/           # Playwright integration tests
 
 - **Unit tests**: for every new domain function.
 - **Mock**: use mock objects for Calendar, Prediction types.
-- **Running**: `npm test` (Vitest), `npm run test:integration` (Playwright).
+- **Integration tests**: written in Gherkin (`features/*.feature`), executed with Playwright BDD.
+- **Test suites**:
+  - **Smoke tests** (`@smoke` tag): core elements and critical flows (page load, tabs, basic logging).
+  - **Functional tests**: exhaustive coverage of all features.
+- **Running**: `npm test` (Vitest), `npm run test:integration` (all Playwright), `npm run test:smoke` (smoke only), `npm run test:functional` (functional only).
 
 ---
 
@@ -101,6 +106,20 @@ tests/           # Playwright integration tests
 
 ## 8. Example: Adding a New Feature
 
+### Step 1: Describe the feature in Gherkin
+
+```gherkin
+# features/newFeature.feature
+Feature: Weekly absence rate calculation
+  Scenario: Calculate average weekly absence
+    Given I have logged 10 hours of absence
+    And the school year has 100 active days
+    When I calculate the weekly absence rate
+    Then the result should be 0.5 hours per week
+```
+
+### Step 2: Implement the domain logic
+
 ```typescript
 // src/domain/newFeature.ts
 import type { Calendar, LogItem } from "./types.js";
@@ -115,6 +134,8 @@ export function avgWeeklyAbsence(cal: Calendar, logs: LogItem[]): number {
   return totalHours / weeks;
 }
 ```
+
+### Step 3: Write unit tests
 
 ```typescript
 // src/domain/newFeature.spec.ts
@@ -134,6 +155,32 @@ describe("avgWeeklyAbsence", () => {
     expect(avgWeeklyAbsence(cal, logs)).toBeCloseTo(0.5);
   });
 });
+```
+
+### Step 4: Add step definitions for the Gherkin scenario
+
+```typescript
+// features/step_definitions/steps.ts
+Given("I have logged {int} hours of absence", async function (hours: number) {
+  await this.page.fill('input[type="number"]', hours.toString());
+  await this.page.locator('button:has-text("Add")').click();
+});
+
+Given("the school year has {int} active days", async function (days: number) {
+  // Configure school year or mock the state
+});
+
+When("I calculate the weekly absence rate", async function () {
+  // Trigger the calculation (may be automatic or via button)
+});
+
+Then(
+  "the result should be {float} hours per week",
+  async function (expected: number) {
+    const result = this.page.locator(".weekly-rate");
+    await expect(result).toHaveText(expected.toString());
+  },
+);
 ```
 
 ---
