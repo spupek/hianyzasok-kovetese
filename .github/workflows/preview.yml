@@ -54,7 +54,9 @@ jobs:
           npm run build
 
       - name: Stash main build
-        run: cp -r main-src/dist dist-main
+        # Stash OUTSIDE the workspace: the next checkout cleans the
+        # workspace by default and would delete anything we keep here.
+        run: cp -r main-src/dist "$RUNNER_TEMP/dist-main"
 
       - name: Checkout PR branch
         uses: actions/checkout@v6
@@ -74,7 +76,7 @@ jobs:
           # PR gets its own subfolder so previews don't overwrite each
           # other or the production site.
           mkdir -p dist-preview/pr-${{ github.event.pull_request.number }}
-          cp -r dist-main/. dist-preview/
+          cp -r "$RUNNER_TEMP/dist-main/." dist-preview/
           cp -r dist/. dist-preview/pr-${{ github.event.pull_request.number }}/
 
       - name: Upload preview artifact
