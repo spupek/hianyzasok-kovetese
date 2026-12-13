@@ -904,3 +904,211 @@ export function renderVersion(): void {
   if (!footer) return;
   footer.textContent = formatVersion(APP_VERSION);
 }
+
+// ---- Export / import dialog & toast ----
+
+/** Callbacks for the export/import dialog. */
+export interface TransferDialogCallbacks {
+  onExport: (groups: {
+    logs: boolean;
+    vacations: boolean;
+    schoolConfig: boolean;
+  }) => void;
+  onImportConfirm: (opts: {
+    logs: boolean;
+    vacations: boolean;
+    schoolConfig: boolean;
+    append: boolean;
+  }) => void;
+  onDialogClose: () => void;
+}
+
+/** Close and clear the modal dialog. */
+export function closeDialog(): void {
+  const overlay = byId("dialog-overlay");
+  const box = byId("dialog-box");
+  if (overlay) overlay.hidden = true;
+  if (box) box.innerHTML = "";
+}
+
+/** Show a transient toast message in the header area. */
+export function showToast(message: string, isError = false): void {
+  const wrap = byId("toast-container");
+  if (!wrap) return;
+  const el = document.createElement("div");
+  el.className = isError ? "toast toast-error" : "toast";
+  el.textContent = message;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+/** Render the export dialog with the three group checkboxes. */
+export function renderExportDialog(cb: TransferDialogCallbacks): void {
+  const overlay = byId("dialog-overlay");
+  const box = byId("dialog-box");
+  if (!overlay || !box) return;
+  box.innerHTML = "";
+
+  const title = document.createElement("h2");
+  title.className = "dialog-title";
+  title.textContent = t("transfer.exportTitle");
+  box.appendChild(title);
+
+  const groups: Array<{
+    key: "logs" | "vacations" | "schoolConfig";
+    label: string;
+  }> = [
+    { key: "logs", label: t("transfer.groupLogs") },
+    { key: "vacations", label: t("transfer.groupVacations") },
+    { key: "schoolConfig", label: t("transfer.groupSchool") },
+  ];
+
+  const list = document.createElement("div");
+  list.className = "dialog-groups";
+  const checks: Record<string, HTMLInputElement> = {};
+  for (const g of groups) {
+    const label = document.createElement("label");
+    label.className = "dialog-check";
+    const inp = document.createElement("input");
+    inp.type = "checkbox";
+    inp.checked = true;
+    inp.dataset.group = g.key;
+    checks[g.key] = inp;
+    label.appendChild(inp);
+    label.appendChild(document.createTextNode(g.label));
+    list.appendChild(label);
+  }
+  box.appendChild(list);
+
+  const btnRow = document.createElement("div");
+  btnRow.className = "dialog-buttons";
+  const exportBtn = makeButton("btn-pri", t("transfer.exportFile"));
+  exportBtn.id = "btn-export-confirm";
+  const updateDisabled = () => {
+    exportBtn.disabled = !groups.some((g) => checks[g.key]!.checked);
+  };
+  for (const g of groups) checks[g.key]!.onchange = updateDisabled;
+  updateDisabled();
+  exportBtn.onclick = () => {
+    cb.onExport({
+      logs: checks.logs!.checked,
+      vacations: checks.vacations!.checked,
+      schoolConfig: checks.schoolConfig!.checked,
+    });
+  };
+  const cancelBtn = makeButton("btn-sec", t("transfer.cancel"), () =>
+    cb.onDialogClose(),
+  );
+  cancelBtn.id = "btn-export-cancel";
+  btnRow.appendChild(exportBtn);
+  btnRow.appendChild(cancelBtn);
+  box.appendChild(btnRow);
+
+  overlay.hidden = false;
+}
+
+/** Import dialog model prepared by the app layer. */
+export interface ImportDialogModel {
+  present: { logs: boolean; vacations: boolean; schoolConfig: boolean };
+  skipped: { logs: number; vacations: number };
+  hasExistingData: boolean;
+}
+
+/** Render the import dialog for a parsed file. */
+export function renderImportDialog(
+  model: ImportDialogModel,
+  cb: TransferDialogCallbacks,
+): void {
+  const overlay = byId("dialog-overlay");
+  const box = byId("dialog-box");
+  if (!overlay || !box) return;
+  box.innerHTML = "";
+
+  const title = document.createElement("h2");
+  title.className = "dialog-title";
+  title.textContent = t("transfer.importTitle");
+  box.appendChild(title);
+
+  const groups: Array<{
+    key: "logs" | "vacations" | "schoolConfig";
+    label: string;
+  }> = [
+    { key: "logs", label: t("transfer.groupLogs") },
+    { key: "vacations", label: t("transfer.groupVacations") },
+    { key: "schoolConfig", label: t("transfer.groupSchool") },
+  ];
+
+  const list = document.createElement("div");
+  list.className = "dialog-groups";
+  const checks: Record<string, HTMLInputElement> = {};
+  for (const g of groups) {
+    const label = document.createElement("label");
+    label.className = "dialog-check";
+    const inp = document.createElement("input");
+    inp.type = "checkbox";
+    inp.dataset.group = g.key;
+    inp.disabled = !model.present[g.key];
+    inp.checked = model.present[g.key];
+    checks[g.key] = inp;
+    label.appendChild(inp);
+    label.appendChild(document.createTextNode(g.label));
+    list.appendChild(label);
+  }
+  box.appendChild(list);
+
+  // Append option: visible only when the file has logs and Logs is checked.
+  const appendLabel = document.createElement("label");
+  appendLabel.className = "dialog-check dialog-append";
+  const appendInp = document.createElement("input");
+  appendInp.type = "checkbox";
+  appendInp.id = "import-append";
+  appendLabel.appendChild(appendInp);
+  appendLabel.appendChild(document.createTextNode(t("transfer.appendOption")));
+  const syncAppend = () => {
+    appendLabel.style.display =
+      model.present.logs && checks.logs!.checked ? "" : "none";
+    if (!checks.logs!.checked) appendInp.checked = false;
+  };
+  checks.logs!.onchange = syncAppend;
+  syncAppend();
+  box.appendChild(appendLabel);
+
+  // Warnings: replace warning + skipped-entry counts.
+  const totalSkipped = model.skipped.logs + model.skipped.vacations;
+  if (model.hasExistingData) {
+    const warn = document.createElement("div");
+    warn.className = "dialog-warn";
+    warn.id = "import-replace-warn";
+    warn.innerHTML = t("transfer.replaceWarn");
+    box.appendChild(warn);
+  }
+  if (totalSkipped > 0) {
+    const warn = document.createElement("div");
+    warn.className = "dialog-warn";
+    warn.id = "import-skipped-warn";
+    warn.textContent = t("transfer.skippedWarn", { count: totalSkipped });
+    box.appendChild(warn);
+  }
+
+  const btnRow = document.createElement("div");
+  btnRow.className = "dialog-buttons";
+  const confirmBtn = makeButton("btn-pri", t("transfer.importFile"));
+  confirmBtn.id = "btn-import-confirm";
+  confirmBtn.onclick = () => {
+    cb.onImportConfirm({
+      logs: checks.logs!.checked,
+      vacations: checks.vacations!.checked,
+      schoolConfig: checks.schoolConfig!.checked,
+      append: appendInp.checked,
+    });
+  };
+  const cancelBtn = makeButton("btn-sec", t("transfer.cancel"), () =>
+    cb.onDialogClose(),
+  );
+  cancelBtn.id = "btn-import-cancel";
+  btnRow.appendChild(confirmBtn);
+  btnRow.appendChild(cancelBtn);
+  box.appendChild(btnRow);
+
+  overlay.hidden = false;
+}

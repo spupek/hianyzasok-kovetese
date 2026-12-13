@@ -94,7 +94,7 @@ Feature: Export and import of absence data and configuration
 
   Scenario: Importing an empty vacation list clears existing vacations
     Given I have existing vacations
-    And an export file where the "vacations" group is an empty array
+    And an export file where the "Vacations" group is an empty array
     When I import that file
     Then the "Vacations" checkbox is enabled
     And the "Vacations" checkbox is selected by default

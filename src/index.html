@@ -16,6 +16,18 @@
           </div>
         </div>
         <div class="actions no-print">
+          <button class="btn-sec" id="btn-export" data-i18n="btn.export">
+            Export
+          </button>
+          <button class="btn-sec" id="btn-import" data-i18n="btn.import">
+            Import
+          </button>
+          <input
+            type="file"
+            id="import-file"
+            accept=".json,application/json"
+            hidden
+          />
           <button
             class="btn-sec"
             onclick="window.print()"
@@ -32,6 +44,12 @@
           </button>
         </div>
       </header>
+
+      <div
+        id="toast-container"
+        class="toast-container"
+        aria-live="polite"
+      ></div>
 
       <section class="card gauge-wrap">
         <div class="kpis" id="kpi-strip"></div>
@@ -229,6 +247,16 @@
     </div>
 
     <footer class="app-footer" id="app-footer"></footer>
+
+    <!-- Export / import modal dialog (content rendered by ui/render.ts) -->
+    <div class="dialog-overlay" id="dialog-overlay" hidden>
+      <div
+        class="dialog card"
+        id="dialog-box"
+        role="dialog"
+        aria-modal="true"
+      ></div>
+    </div>
 
     <script type="module" src="./bundle.js?v={{VERSION}}"></script>
   </body>

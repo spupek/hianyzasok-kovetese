@@ -9,6 +9,28 @@ export const HU = {
   "btn.print": "Nyomtatás (A4 fekvő)",
   "btn.clear": "Adatok törlése",
   "btn.clearConfirm": "Biztosan törlöd? (Kattints újra)",
+  "btn.export": "Export",
+  "btn.import": "Import",
+
+  // ---- Export / import dialog ----
+  "transfer.exportTitle": "Adatok exportálása",
+  "transfer.importTitle": "Adatok importálása",
+  "transfer.groupLogs": "Napló",
+  "transfer.groupVacations": "Szünetek",
+  "transfer.groupSchool": "Tanév kezdete/vége",
+  "transfer.exportFile": "Fájl exportálása",
+  "transfer.importFile": "Import jóváhagyása",
+  "transfer.cancel": "Mégse",
+  "transfer.replaceWarn":
+    "<strong>Figyelem:</strong> a kiválasztott csoportok importálása törli a jelenlegi adatokat (napló, szünetek, tanév dátumai).",
+  "transfer.appendOption": "Csatolás a csere helyett",
+  "transfer.appendHint":
+    "A meglévő azonos dátumú bejegyzéseket felülírja, az újakat hozzáadja.",
+  "transfer.skippedWarn":
+    "<strong>Figyelem:</strong> {count} érvénytelen bejegyzés kimarad az importból.",
+  "transfer.toastError":
+    "A fájl nem importálható: érvénytelen formátum vagy hiányzó verzió.",
+  "transfer.toastDone": "Az import kész.",
 
   // ---- Tabs ----
   "tab.summary": "1. Egyszerű összesítés (0-{limit})",
