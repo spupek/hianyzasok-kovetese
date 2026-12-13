@@ -9,6 +9,11 @@ import {
   sortedLogs,
   type StatusMessage,
 } from "../domain/logic.js";
+import {
+  burnupGradientColor,
+  computeBurnupPoints,
+  computeBurnupEstimate,
+} from "../domain/burnup.js";
 import type {
   AppState,
   Calendar,
@@ -492,6 +497,179 @@ export function renderGauge(
       "stroke-width": "1.8",
     }),
   );
+
+  box.appendChild(svg);
+}
+
+/**
+ * Render the burn-up chart as an SVG overlay inside the gauge container.
+ * Only shown on the "log" tab when at least one absence is logged.
+ */
+export function renderBurnupChart(
+  cal: Calendar,
+  logs: LogItem[],
+  pred: Prediction,
+  activeTab: AppState["activeTab"],
+): void {
+  const box = byId("gauge-container");
+  if (!box) return;
+
+  // Remove any previous burn-up overlay before re-rendering.
+  box.querySelectorAll(".burnup-overlay").forEach((el) => el.remove());
+
+  if (activeTab !== "log" || !logs.length) return;
+
+  const points = computeBurnupPoints(cal, logs);
+  if (!points.length) return;
+
+  const total = logs.reduce((s, x) => s + Number(x.hours), 0);
+  const color = burnupGradientColor(total);
+
+  const W = 1060,
+    H = 440,
+    X0 = 32,
+    X1 = 1028,
+    BW = X1 - X0;
+  // Overlay the FIRST gauge (elapsed teaching time), whose x axis maps to dates.
+  const TY = 72,
+    TH = 76;
+  const N = Math.max(1, cal.totalActive);
+
+  // Horizontal axis: same active-day mapping as the first gauge, so calendar
+  // dates line up with its month/week scale.
+  const dateX = (utc: number) => {
+    let pos = 0;
+    for (const d of cal.activeDays) {
+      if (d.utc <= utc) pos++;
+      else break;
+    }
+    return X0 + (pos / N) * BW;
+  };
+  // Vertical axis: cumulative hours 0..LIMIT (clamped), inverted for SVG.
+  const hourY = (h: number) => TY + TH - (Math.min(h, LIMIT) / LIMIT) * TH;
+
+  const svg = svgEl("svg", {
+    viewBox: `0 0 ${W} ${H}`,
+    class: "burnup-overlay burnup-svg",
+  });
+
+  // Area fill under the curve (from the first point back to the baseline).
+  const firstX = dateX(points[0]!.utc).toFixed(2);
+  const lastX = dateX(points[points.length - 1]!.utc).toFixed(2);
+  let areaD = `M ${firstX} ${hourY(0).toFixed(2)}`;
+  let lineD = `M ${firstX} ${hourY(points[0]!.clamped).toFixed(2)}`;
+  points.forEach((p) => {
+    const px = dateX(p.utc).toFixed(2);
+    const py = hourY(p.clamped).toFixed(2);
+    areaD += ` L ${px} ${py}`;
+    lineD += ` L ${px} ${py}`;
+  });
+  areaD += ` L ${lastX} ${hourY(0).toFixed(2)} Z`;
+
+  svg.appendChild(
+    svgEl("path", {
+      d: areaD,
+      fill: color,
+      "fill-opacity": "0.25",
+      class: "burnup-area",
+    }),
+  );
+  svg.appendChild(
+    svgEl("path", {
+      d: lineD,
+      fill: "none",
+      stroke: color,
+      "stroke-width": "2",
+      class: "burnup-line",
+    }),
+  );
+
+  // Limit line at 250h.
+  svg.appendChild(
+    svgEl("line", {
+      x1: X0,
+      y1: hourY(LIMIT).toFixed(2),
+      x2: X1,
+      y2: hourY(LIMIT).toFixed(2),
+      stroke: "#dc2626",
+      "stroke-width": "1",
+      "stroke-dasharray": "4,3",
+      class: "burnup-limit",
+    }),
+  );
+
+  // One marker per logged day (clamped to the limit).
+  points.forEach((p) => {
+    svg.appendChild(
+      svgEl("circle", {
+        cx: dateX(p.utc).toFixed(2),
+        cy: hourY(p.clamped).toFixed(2),
+        r: "2",
+        fill: color,
+        class: "burnup-marker",
+        "data-iso": p.iso,
+        "data-hours": p.clamped,
+        "data-cumulative": p.cumulative,
+      }),
+    );
+  });
+
+  // Estimation point and dotted line from last point to estimation.
+  const estimate = computeBurnupEstimate(cal, pred);
+  if (estimate) {
+    const lastPoint = points[points.length - 1]!;
+    const lastPx = dateX(lastPoint.utc);
+    const lastPy = hourY(lastPoint.clamped);
+    const estPx = dateX(estimate.utc);
+    const estPy = hourY(estimate.clamped);
+
+    // Dotted line from last point to estimation
+    svg.appendChild(
+      svgEl("line", {
+        x1: lastPx.toFixed(2),
+        y1: lastPy.toFixed(2),
+        x2: estPx.toFixed(2),
+        y2: estPy.toFixed(2),
+        stroke: color,
+        "stroke-width": "2",
+        "stroke-dasharray": "4,4",
+        class: "burnup-estimate-line",
+      }),
+    );
+
+    // Estimation marker (diamond shape)
+    const markerSize = 4;
+    svg.appendChild(
+      svgEl("path", {
+        d: `M ${estPx} ${estPy - markerSize} L ${estPx + markerSize} ${estPy} L ${estPx} ${estPy + markerSize} L ${estPx - markerSize} ${estPy} Z`,
+        fill: color,
+        stroke: "#fff",
+        "stroke-width": "1",
+        class: "burnup-estimate-marker",
+        "data-iso": estimate.iso,
+        "data-hours": estimate.clamped,
+      }),
+    );
+
+    // Estimation label
+    const labelX = estPx > X1 - 80 ? estPx - 4 : estPx + 4;
+    const labelAnchor = estPx > X1 - 80 ? "end" : "start";
+    svg.appendChild(
+      svgEl(
+        "text",
+        {
+          x: labelX.toFixed(2),
+          y: (estPy - 8).toFixed(2),
+          "font-size": "10",
+          "font-weight": "600",
+          "text-anchor": labelAnchor,
+          fill: color,
+          class: "burnup-estimate-label",
+        },
+        t("burnup.estimate", { hours: estimate.hours }),
+      ),
+    );
+  }
 
   box.appendChild(svg);
 }
