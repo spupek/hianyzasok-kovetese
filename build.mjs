@@ -1,9 +1,10 @@
 // Transpiles TypeScript and bundles into a single dist/bundle.js
 // for static hosting / GitHub Pages.
 //
-// Versioning: the semver from package.json is injected into the bundle
-// (shown in the footer) and appended to asset URLs in index.html as a
-// ?v= query string, so browsers always fetch fresh assets after a deploy.
+// Versioning: src/index.html is a template with {{VERSION}} placeholders.
+// The semver from package.json is injected into the bundle (shown in the
+// footer) and rendered into the HTML asset URLs as a ?v= query string, so
+// browsers always fetch fresh assets after a deploy.
 import { build } from "esbuild";
 import { copyFileSync, readFileSync, writeFileSync } from "fs";
 
@@ -21,19 +22,14 @@ await build({
   define: { __APP_VERSION__: JSON.stringify(version) },
 });
 
-// Copy the HTML entry point and stylesheet into dist so the bundle can be
-// served alongside them.
-copyFileSync("src/index.html", "dist/index.html");
-copyFileSync("src/styles.css", "dist/styles.css");
+// Render the HTML template: replace {{VERSION}} with the current version
+// (cache busting) and write it into dist.
+const template = readFileSync("src/index.html", "utf8");
+const html = template.replaceAll("{{VERSION}}", version);
+writeFileSync("dist/index.html", html);
 
-// Cache busting: rewrite asset references in the deployed HTML so every
-// deploy gets a new URL (?v=<version>) and browsers bypass their cache.
-const htmlPath = "dist/index.html";
-const html = readFileSync(htmlPath, "utf8").replaceAll(
-  /(\.\/(?:bundle\.js|styles\.css))(?!\?)/g,
-  `$1?v=${version}`,
-);
-writeFileSync(htmlPath, html);
+// Copy the stylesheet into dist so the bundle can be served alongside it.
+copyFileSync("src/styles.css", "dist/styles.css");
 
 // Integration tests serve the repo root and load /src/index.html, which
 // references ./bundle.js. Emit the bundle next to the HTML so no manual
