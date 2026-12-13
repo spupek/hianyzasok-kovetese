@@ -1,0 +1,20 @@
+# Changelog
+
+## [1.1.0](https://github.com/spupek/hianyzasok-kovetese/compare/v1.0.0...v1.1.0) (2026-12-13)
+
+
+### Features
+
+* add absence tracking app with domain logic, UI and some tests ([ac89b37](https://github.com/spupek/hianyzasok-kovetese/commit/ac89b3708931f7ee4186b06746a79dad9e34e90eaf23bf952a0e86ad762425e9))
+* **build:** add semver versioning with CI-driven bump and cache busting ([3816e61](https://github.com/spupek/hianyzasok-kovetese/commit/3816e61e39aa0e45e2ba76f29ac71b985da36f88760e1ffb20c986e66d85170b))
+* **i18n:** add Hungarian localization module and wire translations ([8d14c2b](https://github.com/spupek/hianyzasok-kovetese/commit/8d14c2bb68a4c914fefbccbfead6f5ae75684a0ad0c9f194a4f96d21d3205eee))
+* **i18n:** add Hungarian localization module and wire translations ([742199f](https://github.com/spupek/hianyzasok-kovetese/commit/742199f064915c92ac7a98a54846c4e9c119569a24a3f7ae31bd64cbbb540fb0))
+* **ui:** add burn-up chart overlay on the time gauge ([4e02c59](https://github.com/spupek/hianyzasok-kovetese/commit/4e02c593a55c6ab05c47d930190637e7d84425e2a7233409124086d1d24b1618))
+* **ui:** visualize estimation on the burn-up chart ([fbd89c9](https://github.com/spupek/hianyzasok-kovetese/commit/fbd89c9a828d113935457237791c229e99cdb43f68de2faec8ae47144b69ea34))
+
+
+### Bug Fixes
+
+* **ci:** keep production site in preview deployments ([5b47cb0](https://github.com/spupek/hianyzasok-kovetese/commit/5b47cb0410c6d6662a73d0dc78a6edeb947d952b44b724a39b18d2ee42f556e6))
+* **ci:** stash main build outside workspace in preview workflow ([01daefd](https://github.com/spupek/hianyzasok-kovetese/commit/01daefde72dfedc02d36116c0d48c6f40c6f627521b1b1664fd800a9476585c3))
+* **ui:** interpolate limit placeholder in summary tab label ([bc72dde](https://github.com/spupek/hianyzasok-kovetese/commit/bc72dde766bbbfbda8f4650ed02d211d63d4052bafe21e85ad0aea24fe8949f8))
