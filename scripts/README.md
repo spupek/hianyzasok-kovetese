@@ -80,6 +80,10 @@ npm run warm-trace
 
 ## Troubleshooting
 
+If the trace view still does not load:
+
+1. **Check playwright is opened using locahost and not 0.0.0.0**
+
 If the script fails:
 
 1. **Check if Playwright is running**:
