@@ -9,7 +9,11 @@ import {
   sortedLogs,
   type StatusMessage,
 } from "../domain/logic.js";
-import { burnupGradientColor, computeBurnupPoints } from "../domain/burnup.js";
+import {
+  burnupGradientColor,
+  computeBurnupPoints,
+  computeBurnupEstimate,
+} from "../domain/burnup.js";
 import type {
   AppState,
   Calendar,
@@ -504,6 +508,7 @@ export function renderGauge(
 export function renderBurnupChart(
   cal: Calendar,
   logs: LogItem[],
+  pred: Prediction,
   activeTab: AppState["activeTab"],
 ): void {
   const box = byId("gauge-container");
@@ -608,6 +613,63 @@ export function renderBurnupChart(
       }),
     );
   });
+
+  // Estimation point and dotted line from last point to estimation.
+  const estimate = computeBurnupEstimate(cal, pred);
+  if (estimate) {
+    const lastPoint = points[points.length - 1]!;
+    const lastPx = dateX(lastPoint.utc);
+    const lastPy = hourY(lastPoint.clamped);
+    const estPx = dateX(estimate.utc);
+    const estPy = hourY(estimate.clamped);
+
+    // Dotted line from last point to estimation
+    svg.appendChild(
+      svgEl("line", {
+        x1: lastPx.toFixed(2),
+        y1: lastPy.toFixed(2),
+        x2: estPx.toFixed(2),
+        y2: estPy.toFixed(2),
+        stroke: color,
+        "stroke-width": "2",
+        "stroke-dasharray": "4,4",
+        class: "burnup-estimate-line",
+      }),
+    );
+
+    // Estimation marker (diamond shape)
+    const markerSize = 4;
+    svg.appendChild(
+      svgEl("path", {
+        d: `M ${estPx} ${estPy - markerSize} L ${estPx + markerSize} ${estPy} L ${estPx} ${estPy + markerSize} L ${estPx - markerSize} ${estPy} Z`,
+        fill: color,
+        stroke: "#fff",
+        "stroke-width": "1",
+        class: "burnup-estimate-marker",
+        "data-iso": estimate.iso,
+        "data-hours": estimate.clamped,
+      }),
+    );
+
+    // Estimation label
+    const labelX = estPx > X1 - 80 ? estPx - 4 : estPx + 4;
+    const labelAnchor = estPx > X1 - 80 ? "end" : "start";
+    svg.appendChild(
+      svgEl(
+        "text",
+        {
+          x: labelX.toFixed(2),
+          y: (estPy - 8).toFixed(2),
+          "font-size": "10",
+          "font-weight": "600",
+          "text-anchor": labelAnchor,
+          fill: color,
+          class: "burnup-estimate-label",
+        },
+        t("burnup.estimate", { hours: estimate.hours }),
+      ),
+    );
+  }
 
   box.appendChild(svg);
 }

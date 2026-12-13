@@ -66,3 +66,21 @@ Feature: Burn-up chart for cumulative absence hours
     And I add 5 hours of absence
     And I remove the first absence entry
     Then the burn-up chart should not be visible
+
+  Scenario: Burn-up chart shows estimation point when prediction is available
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-09-20"
+    Then the burn-up chart should show an estimation marker
+
+  Scenario: Burn-up chart estimation is connected to last point with dotted line
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-09-20"
+    Then the burn-up chart should have a dotted estimation line
+
+  Scenario: Burn-up chart estimation marker shows expected hours
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-09-20"
+    Then the burn-up chart estimation marker should have data attributes

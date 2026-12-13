@@ -2,7 +2,7 @@
 // Pure functions – no DOM, no global state.
 import { LIMIT } from "../constants.js";
 import { parseISO } from "../utils/date.js";
-import type { Calendar, LogItem } from "./types.js";
+import type { Calendar, LogItem, Prediction } from "./types.js";
 
 export interface BurnupPoint {
   iso: string;
@@ -10,6 +10,17 @@ export interface BurnupPoint {
   /** Raw cumulative hours (may exceed LIMIT). */
   cumulative: number;
   /** Cumulative hours clamped to LIMIT for display. */
+  clamped: number;
+  /** Clamped hours as a 0..1 ratio of LIMIT. */
+  ratio: number;
+}
+
+export interface BurnupEstimate {
+  iso: string;
+  utc: number;
+  /** Estimated total hours at the end of the school year. */
+  hours: number;
+  /** Hours clamped to LIMIT for display. */
   clamped: number;
   /** Clamped hours as a 0..1 ratio of LIMIT. */
   ratio: number;
@@ -42,6 +53,34 @@ export function computeBurnupPoints(
       ratio: clamped / LIMIT,
     };
   });
+}
+
+/**
+ * Compute the estimation point for the burn-up chart.
+ * Returns null if there's no valid estimation date or hours.
+ */
+export function computeBurnupEstimate(
+  cal: Calendar,
+  pred: Prediction,
+): BurnupEstimate | null {
+  if (!pred.hasData || !pred.estimateDate || pred.expected === undefined) {
+    return null;
+  }
+
+  const iso = pred.estimateDate;
+  const utc = parseISO(iso);
+  if (isNaN(utc)) return null;
+
+  const hours = pred.expected;
+  const clamped = Math.min(hours, LIMIT);
+
+  return {
+    iso,
+    utc,
+    hours,
+    clamped,
+    ratio: clamped / LIMIT,
+  };
 }
 
 /**

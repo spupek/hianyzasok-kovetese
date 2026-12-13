@@ -60,4 +60,6 @@ export interface Prediction {
   upper85?: number;
   lower85?: number;
   hitDate?: string | null;
+  /** Estimated end-of-year date used for chart visualization. */
+  estimateDate?: string | null;
 }

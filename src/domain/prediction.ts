@@ -89,6 +89,31 @@ export function predict(cal: Calendar, logs: LogItem[]): Prediction {
     }
   }
 
+  // Estimate the date when the expected total will be reached.
+  // If expected >= LIMIT, use hitDate (or end of school year).
+  // Otherwise, estimate based on dailyRate and remaining active days.
+  let estimateDate: string | null = null;
+  if (expected >= LIMIT) {
+    estimateDate = hitDate ?? cal.activeDays[N - 1]?.iso ?? null;
+  } else if (dailyRate > 0 && expected > totalLogged) {
+    // Calculate how many more active days are needed to reach expected
+    const remainingHours = expected - totalLogged;
+    let daysNeeded = 0;
+    let run = totalLogged;
+    for (let i = obsDays; i < N; i++) {
+      run += dailyRate * cal.activeDays[i]!.weight * norm;
+      daysNeeded++;
+      if (run >= expected) {
+        estimateDate = cal.activeDays[i]!.iso;
+        break;
+      }
+    }
+    // If we didn't reach expected within the school year, use the last day
+    if (!estimateDate && daysNeeded > 0) {
+      estimateDate = cal.activeDays[N - 1]?.iso ?? null;
+    }
+  }
+
   return {
     hasData: true,
     totalLogged,
@@ -100,5 +125,6 @@ export function predict(cal: Calendar, logs: LogItem[]): Prediction {
     upper85,
     lower85,
     hitDate,
+    estimateDate,
   };
 }

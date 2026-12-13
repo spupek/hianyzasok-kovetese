@@ -81,6 +81,9 @@ export const HU = {
   "gauge.missedNow": "Jelenleg: {missed} / {limit} óra ({pct}%)",
   "gauge.expectedEnd": "▲ Várható év vége: ~{hours} óra",
 
+  // ---- Burn-up chart ----
+  "burnup.estimate": "~{hours} óra",
+
   // ---- Status / KPI strip (domain/logic.ts) ----
   "status.headerSub":
     "Tanítási év: {start} - {end} | Aktív tanítási hetek (szünetek nélkül)",

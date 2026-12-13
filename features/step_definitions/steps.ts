@@ -163,6 +163,28 @@ Then(
   },
 );
 
+Then("the burn-up chart should show an estimation marker", async ({ page }) => {
+  await expect(page.locator(".burnup-estimate-marker")).toHaveCount(1);
+});
+
+Then(
+  "the burn-up chart should have a dotted estimation line",
+  async ({ page }) => {
+    const line = page.locator(".burnup-estimate-line");
+    await expect(line).toHaveCount(1);
+    await expect(line).toHaveAttribute("stroke-dasharray", "4,4");
+  },
+);
+
+Then(
+  "the burn-up chart estimation marker should have data attributes",
+  async ({ page }) => {
+    const marker = page.locator(".burnup-estimate-marker");
+    await expect(marker).toHaveAttribute("data-iso", /.+/);
+    await expect(marker).toHaveAttribute("data-hours", /.+/);
+  },
+);
+
 Then("the log list should contain one entry", async ({ page }) => {
   await expect(page.locator("#log-list .log-row")).toHaveCount(1);
 });

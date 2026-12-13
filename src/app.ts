@@ -55,7 +55,7 @@ function refresh(): void {
     state.activeTab === "summary" ? state.summaryHours : logTotal;
 
   renderGauge(cal, shownMissed, pred, state.activeTab);
-  renderBurnupChart(cal, state.logs, state.activeTab);
+  renderBurnupChart(cal, state.logs, pred, state.activeTab);
   renderStatus(cal, shownMissed, pred, state.activeTab);
   renderDateChips(cal, callbacks);
   renderLogs(state, cal, pred, lastDeleted, callbacks);

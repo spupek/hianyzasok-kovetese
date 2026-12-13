@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { computeBurnupPoints, burnupGradientColor } from "./burnup.js";
+import {
+  computeBurnupPoints,
+  computeBurnupEstimate,
+  burnupGradientColor,
+} from "./burnup.js";
 import { LIMIT, DAY_MS } from "../constants.js";
-import type { Calendar, LogItem } from "./types.js";
+import type { Calendar, LogItem, Prediction } from "./types.js";
 
 // Helper to create a minimal Calendar object for testing
 function createMockCalendar(overrides: Partial<Calendar> = {}): Calendar {
@@ -132,5 +136,77 @@ describe("burnupGradientColor", () => {
 
   it("clamps negative input to green", () => {
     expect(burnupGradientColor(-5)).toBe("#10b981");
+  });
+});
+
+describe("computeBurnupEstimate", () => {
+  it("returns null when prediction has no data", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = { hasData: false, totalLogged: 0 };
+    expect(computeBurnupEstimate(cal, pred)).toBeNull();
+  });
+
+  it("returns null when estimateDate is missing", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 50,
+      expected: 100,
+    };
+    expect(computeBurnupEstimate(cal, pred)).toBeNull();
+  });
+
+  it("returns null when expected hours is missing", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 50,
+      estimateDate: "2027-05-15",
+    };
+    expect(computeBurnupEstimate(cal, pred)).toBeNull();
+  });
+
+  it("returns estimate point with correct values", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 50,
+      expected: 100,
+      estimateDate: "2027-05-15",
+    };
+    const result = computeBurnupEstimate(cal, pred);
+
+    expect(result).not.toBeNull();
+    expect(result!.iso).toBe("2027-05-15");
+    expect(result!.hours).toBe(100);
+    expect(result!.clamped).toBe(100);
+    expect(result!.ratio).toBeCloseTo(100 / LIMIT);
+  });
+
+  it("clamps hours above LIMIT", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 200,
+      expected: 300,
+      estimateDate: "2027-05-15",
+    };
+    const result = computeBurnupEstimate(cal, pred);
+
+    expect(result).not.toBeNull();
+    expect(result!.hours).toBe(300);
+    expect(result!.clamped).toBe(LIMIT);
+    expect(result!.ratio).toBe(1);
+  });
+
+  it("returns null for invalid date", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 50,
+      expected: 100,
+      estimateDate: "invalid-date",
+    };
+    expect(computeBurnupEstimate(cal, pred)).toBeNull();
   });
 });
