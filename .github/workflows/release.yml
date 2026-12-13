@@ -1,0 +1,39 @@
+name: Release
+
+# release-please maintains a long-lived release PR on main. It derives the
+# bump type from Conventional Commits (feat -> minor, fix/perf -> patch,
+# ! or BREAKING CHANGE -> major) and updates package.json + CHANGELOG.md.
+# Merging the release PR creates the vX.Y.Z tag, which triggers the deploy
+# workflow (build + GitHub Pages). This works with the branch ruleset that
+# requires a pull request before merging — no direct pushes by the bot.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    # The MY_RELEASE_PLEASE_TOKEN secret lives in this environment;
+    # environment secrets are only exposed to jobs that reference it.
+    environment: github-pages
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
