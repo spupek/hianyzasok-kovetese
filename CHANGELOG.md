@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/spupek/hianyzasok-kovetese/compare/v1.1.0...v1.2.0) (2026-12-13)
+
+
+### Features
+
+* **domain:** add data export/import with confirmation dialog ([2747da0](https://github.com/spupek/hianyzasok-kovetese/commit/2747da0a4e3d637a7bdb4adbcc323f085507fdf20e0efc06d9e194d80331eff0))
+* **features:** add data transfer feature specification ([de796a2](https://github.com/spupek/hianyzasok-kovetese/commit/de796a271dc19ef6390daba32596162be8d9af2cfd94762878c1f51eeece0294))
+
 ## [1.1.0](https://github.com/spupek/hianyzasok-kovetese/compare/v1.0.0...v1.1.0) (2026-12-13)
 
 
