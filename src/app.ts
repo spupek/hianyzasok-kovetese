@@ -32,6 +32,7 @@ import {
   renderSummaryInputs,
   renderTabs,
   renderVacations,
+  renderVersion,
   type RenderCallbacks,
 } from "./ui/render.js";
 
@@ -284,6 +285,7 @@ function init(): void {
 
   const logDateEl = inputById("log-date");
   if (logDateEl) logDateEl.value = todayISO();
+  renderVersion();
   refresh();
 }
 

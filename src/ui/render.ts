@@ -3,6 +3,7 @@ import { LIMIT } from "../constants.js";
 import { t } from "../i18n/index.js";
 import { fmtHu, parseISO } from "../utils/date.js";
 import { byId, clamp, inputById, makeButton, svgEl } from "../utils/dom.js";
+import { APP_VERSION, formatVersion } from "../version.js";
 import {
   computeDateChips,
   computeStatus,
@@ -895,4 +896,11 @@ export function renderSummaryInputs(summaryHours: number): void {
   const sumSld = inputById("sum-slider");
   if (sumInp) sumInp.value = String(summaryHours);
   if (sumSld) sumSld.value = String(summaryHours);
+}
+
+/** Render the build version in the footer (deployment validation aid). */
+export function renderVersion(): void {
+  const footer = byId("app-footer");
+  if (!footer) return;
+  footer.textContent = formatVersion(APP_VERSION);
 }

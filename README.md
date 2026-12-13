@@ -2,6 +2,8 @@
 
 Egy statikus webes alkalmazás, amely segít a tanév és a hiányzások követésében. A projekt célja, hogy átláthatóvá tegye a tanulók mulasztásait, és előrejelzést adjon a tanév végére várható hiányzások alakulásáról.
 
+Az alkalmazás megtekinthető a következő linken: https://spupek.github.io/hianyzasok-kovetese/
+
 ## A projekt célja
 
 A fő cél, hogy a felhasználók (tanárok, diákok, szülők) egyszerűen nyilvántarthassák a hiányzásokat, és láthassák, mennyire vannak még a biztonságos keretek között. Az alkalmazás a következőket támogatja:
