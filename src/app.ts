@@ -24,6 +24,7 @@ import {
 } from "./domain/state.js";
 import type { AppState, LogItem, TabId } from "./domain/types.js";
 import {
+  renderBurnupChart,
   renderDateChips,
   renderGauge,
   renderLogs,
@@ -54,6 +55,7 @@ function refresh(): void {
     state.activeTab === "summary" ? state.summaryHours : logTotal;
 
   renderGauge(cal, shownMissed, pred, state.activeTab);
+  renderBurnupChart(cal, state.logs, state.activeTab);
   renderStatus(cal, shownMissed, pred, state.activeTab);
   renderDateChips(cal, callbacks);
   renderLogs(state, cal, pred, lastDeleted, callbacks);
