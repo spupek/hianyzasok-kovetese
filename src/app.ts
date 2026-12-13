@@ -22,18 +22,31 @@ import {
   totalLoggedHours,
   updateVacation,
 } from "./domain/state.js";
+import {
+  applyImport,
+  buildExport,
+  parseImport,
+  type ExportGroups,
+  type ImportOptions,
+  type ParseResult,
+} from "./domain/transfer.js";
 import type { AppState, LogItem, TabId } from "./domain/types.js";
 import {
+  closeDialog,
   renderBurnupChart,
   renderDateChips,
+  renderExportDialog,
   renderGauge,
+  renderImportDialog,
   renderLogs,
   renderStatus,
   renderSummaryInputs,
   renderTabs,
   renderVacations,
   renderVersion,
+  showToast,
   type RenderCallbacks,
+  type TransferDialogCallbacks,
 } from "./ui/render.js";
 
 let state: AppState = loadState();
@@ -41,6 +54,8 @@ let lastDeleted: LogItem | null = null;
 let undoTimer: ReturnType<typeof setTimeout> | null = null;
 let clearPending = false;
 let clearTimer: ReturnType<typeof setTimeout> | null = null;
+/** Parsed import file awaiting confirmation in the import dialog. */
+let pendingImport: Extract<ParseResult, { ok: true }> | null = null;
 
 /** Persist and re-render everything. */
 function refresh(): void {
@@ -101,6 +116,71 @@ const callbacks: RenderCallbacks = {
   onVacationRemove: (idx) => {
     removeVacation(state, idx);
     refresh();
+  },
+};
+
+// ---- Export / import wiring ----
+
+/** Trigger a browser download of the export file for the selected groups. */
+function doExport(groups: ExportGroups): void {
+  const file = buildExport(state, groups);
+  const blob = new Blob([JSON.stringify(file, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `hianyzas-export-${todayISO()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  closeDialog();
+}
+
+/** Handle a selected import file: parse, validate, then show the dialog. */
+function handleImportFile(file: File): void {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const result = parseImport(String(reader.result ?? ""));
+    if (!result.ok) {
+      pendingImport = null;
+      showToast(t("transfer.toastError"), true);
+      return;
+    }
+    pendingImport = result;
+    renderImportDialog(
+      {
+        present: result.present,
+        skipped: result.skipped,
+        hasExistingData:
+          state.logs.length > 0 ||
+          state.vacations.length > 0 ||
+          state.schoolStart !== initialState().schoolStart ||
+          state.schoolEnd !== initialState().schoolEnd,
+      },
+      transferCallbacks,
+    );
+  };
+  reader.readAsText(file);
+}
+
+/** Do the actual state mutation after the import dialog is confirmed. */
+function doImport(opts: ImportOptions): void {
+  if (!pendingImport) return;
+  applyImport(state, pendingImport.data, opts);
+  pendingImport = null;
+  closeDialog();
+  refresh();
+  showToast(t("transfer.toastDone"));
+}
+
+const transferCallbacks: TransferDialogCallbacks = {
+  onExport: (groups) => doExport(groups),
+  onImportConfirm: (opts) => doImport(opts),
+  onDialogClose: () => {
+    pendingImport = null;
+    closeDialog();
   },
 };
 
@@ -252,6 +332,21 @@ function init(): void {
     btnResetVac.onclick = () => {
       resetConfig(state);
       refresh();
+    };
+  }
+
+  const btnExport = byId("btn-export");
+  if (btnExport) {
+    btnExport.onclick = () => renderExportDialog(transferCallbacks);
+  }
+  const btnImport = byId("btn-import");
+  const importFile = inputById("import-file");
+  if (btnImport && importFile) {
+    btnImport.onclick = () => importFile.click();
+    importFile.onchange = () => {
+      const f = importFile.files?.[0];
+      if (f) handleImportFile(f);
+      importFile.value = "";
     };
   }
 

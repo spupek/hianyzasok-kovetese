@@ -19,6 +19,7 @@
     "test:functional": "bddgen && playwright test --project=functional",
     "test:ui": "bddgen && playwright test --ui-host=0.0.0.0 --ui-port=9323",
     "test:debug": "bddgen && playwright test --debug",
+    "warm-trace": "./scripts/warm-trace-viewer.sh",
     "serve": "npm run build && npx http-server dist -p 8080 -c-1"
   },
   "devDependencies": {

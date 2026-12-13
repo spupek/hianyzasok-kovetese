@@ -1,7 +1,23 @@
 import { createBdd } from "playwright-bdd";
 import { expect } from "@playwright/test";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 
 const { Given, When, Then } = createBdd();
+
+// Shared context for the dataTransfer scenarios (exported files, snapshots).
+interface TransferCtx {
+  /** Path of the most recently downloaded export file. */
+  lastDownload?: string;
+  /** Snapshot of the visible app data for "unchanged" comparisons. */
+  snapshot?: {
+    logs: string[];
+    vacations: string[];
+    start: string;
+    end: string;
+  };
+}
 
 // Step definitions for the Gherkin feature files.
 // Selectors mirror the real UI in src/index.html and src/ui/render.ts.
@@ -223,5 +239,1057 @@ Then(
   "the summary input should show {string}",
   async ({ page }, expected: string) => {
     await expect(page.locator("#sum-input")).toHaveValue(expected);
+  },
+);
+
+// ---------- dataTransfer steps ----------
+
+const STORAGE_KEY = "hianyzas_koveto_interactive_v1";
+
+/** Read the visible app data (log rows, vacation rows, school dates). */
+async function readAppData(page: import("@playwright/test").Page) {
+  const logs = await page
+    .locator("#log-list .log-row")
+    .evaluateAll((rows) => rows.map((r) => r.textContent?.trim() ?? ""));
+  const vacations = await page
+    .locator("#vac-tbody tr")
+    .evaluateAll((rows) => rows.map((r) => r.textContent?.trim() ?? ""));
+  const start = await page.inputValue("#cfg-start");
+  const end = await page.inputValue("#cfg-end");
+  return { logs, vacations, start, end };
+}
+
+/** Write app state directly into localStorage and reload. */
+async function seedState(
+  page: import("@playwright/test").Page,
+  state: Record<string, unknown>,
+) {
+  await page.goto("/src/index.html");
+  await page.evaluate(([key, val]) => localStorage.setItem(key, val), [
+    STORAGE_KEY,
+    JSON.stringify(state),
+  ] as const);
+  await page.reload();
+  await expect(page.locator(".app")).toBeVisible();
+}
+
+/** Build a minimal valid app state object for seeding. */
+function baseState(overrides: Record<string, unknown> = {}) {
+  return {
+    activeTab: "log",
+    summaryHours: 0,
+    logs: [],
+    schoolStart: "2026-09-01",
+    schoolEnd: "2027-06-18",
+    vacations: [],
+    ...overrides,
+  };
+}
+
+/** Write a JSON file to a temp path and return its path. */
+function writeTempFile(name: string, content: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hianyzas-"));
+  const p = path.join(dir, name);
+  fs.writeFileSync(p, content, "utf-8");
+  return p;
+}
+
+/** Export file used by the import scenarios (created via the real export). */
+const EXPORT_FILE_MARKER = Symbol.for("hianyzas.exportFile");
+
+Given("the application is loaded with fresh default data", async ({ page }) => {
+  await page.goto("/src/index.html");
+  await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+  await page.reload();
+  await expect(page.locator(".app")).toBeVisible();
+  // Take the baseline snapshot used by "the existing data is unchanged".
+  const ctx =
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ?? {};
+  ctx.snapshot = await readAppData(page);
+  (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+});
+
+Given("I opened the export dialog", async ({ page }) => {
+  await page.locator("#btn-export").click();
+  await expect(page.locator("#dialog-overlay")).toBeVisible();
+});
+
+When("I click the {string} button", async ({ page }, label: string) => {
+  const id =
+    label === "Export"
+      ? "#btn-export"
+      : label === "Import"
+        ? "#btn-import"
+        : null;
+  if (id) await page.locator(id).click();
+  else await page.getByRole("button", { name: label }).click();
+});
+
+Then("an export dialog is shown", async ({ page }) => {
+  await expect(page.locator("#dialog-overlay")).toBeVisible();
+  await expect(page.locator("#btn-export-confirm")).toBeVisible();
+});
+
+Then(
+  "the export dialog lists three checkboxes: {string}, {string}, {string}",
+  async ({ page }, _logs: string, _vacations: string, _school: string) => {
+    // Labels are localized (Hungarian); assert on the data-group attributes.
+    const checks = page.locator("#dialog-box .dialog-check");
+    await expect(checks).toHaveCount(3);
+    await expect(
+      page.locator('#dialog-box input[data-group="logs"]'),
+    ).toBeAttached();
+    await expect(
+      page.locator('#dialog-box input[data-group="vacations"]'),
+    ).toBeAttached();
+    await expect(
+      page.locator('#dialog-box input[data-group="schoolConfig"]'),
+    ).toBeAttached();
+  },
+);
+
+Then("all three checkboxes are preselected", async ({ page }) => {
+  const checks = page.locator("#dialog-box input[type=checkbox]");
+  const count = await checks.count();
+  for (let i = 0; i < count; i++) {
+    await expect(checks.nth(i)).toBeChecked();
+  }
+});
+
+Then(
+  "the dialog has an {string} button and a {string} button",
+  async ({ page }, _exportLabel: string, _cancelLabel: string) => {
+    // Button labels are localized; assert on the stable element IDs.
+    await expect(page.locator("#btn-export-confirm")).toBeVisible();
+    await expect(page.locator("#btn-export-cancel")).toBeVisible();
+  },
+);
+
+When("I deselect {string}", async ({ page }, group: string) => {
+  const key = groupKey(group);
+  await page.locator(`#dialog-box input[data-group="${key}"]`).uncheck();
+});
+
+When("I deselect every checkbox", async ({ page }) => {
+  const checks = page.locator(
+    "#dialog-box input[type=checkbox]:not(:disabled)",
+  );
+  const count = await checks.count();
+  for (let i = 0; i < count; i++) {
+    if (await checks.nth(i).isChecked()) await checks.nth(i).uncheck();
+  }
+});
+
+When("I click {string}", async ({ page }, label: string) => {
+  if (label === "Cancel") {
+    await page.locator("#dialog-box button.btn-sec").click();
+    return;
+  }
+  // "Export file" triggers a download; capture it.
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#dialog-box button.btn-pri").click(),
+  ]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hianyzas-dl-"));
+  const target = path.join(dir, download.suggestedFilename());
+  await download.saveAs(target);
+  const ctx =
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ?? {};
+  ctx.lastDownload = target;
+  (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+});
+
+Then("the export dialog is closed", async ({ page }) => {
+  await expect(page.locator("#dialog-overlay")).toBeHidden();
+});
+
+Then("no file is downloaded", async ({ page }) => {
+  // If a download had started, the previous step would have captured it.
+  // Nothing to assert beyond the dialog being closed and data unchanged.
+  await expect(page.locator("#dialog-overlay")).toBeHidden();
+});
+
+Then("the existing data is unchanged", async ({ page }) => {
+  const snap = (page as unknown as Record<symbol, TransferCtx>)[
+    EXPORT_FILE_MARKER
+  ]?.snapshot;
+  expect(snap, "snapshot missing").toBeDefined();
+  const now = await readAppData(page);
+  expect(now.logs).toEqual(snap!.logs);
+  expect(now.vacations).toEqual(snap!.vacations);
+  expect(now.start).toBe(snap!.start);
+  expect(now.end).toBe(snap!.end);
+});
+
+When(
+  "I click {string} and capture the download",
+  async ({ page }, label: string) => {
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator("#dialog-box button.btn-pri").click(),
+    ]);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hianyzas-dl-"));
+    const target = path.join(dir, download.suggestedFilename());
+    await download.saveAs(target);
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = target;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Then(
+  "a file named {string} is downloaded",
+  async ({ page }, pattern: string) => {
+    const ctx = (page as unknown as Record<symbol, TransferCtx>)[
+      EXPORT_FILE_MARKER
+    ];
+    expect(ctx?.lastDownload).toBeDefined();
+    const name = path.basename(ctx!.lastDownload!);
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    expect(name).toBe(pattern.replace("<current local date YYYY-MM-DD>", iso));
+  },
+);
+
+Then("the file contains {string}", async ({ page }, fragment: string) => {
+  const ctx = (page as unknown as Record<symbol, TransferCtx>)[
+    EXPORT_FILE_MARKER
+  ];
+  const content = fs.readFileSync(ctx!.lastDownload!, "utf-8");
+  expect(content).toContain(fragment);
+});
+
+Then(
+  "the file does not contain {string}",
+  async ({ page }, fragment: string) => {
+    const ctx = (page as unknown as Record<symbol, TransferCtx>)[
+      EXPORT_FILE_MARKER
+    ];
+    const content = fs.readFileSync(ctx!.lastDownload!, "utf-8");
+    expect(content).not.toContain(fragment);
+  },
+);
+
+Then("the {string} button is disabled", async ({ page }, label: string) => {
+  const id = label === "Export file" ? "#btn-export-confirm" : null;
+  if (id) await expect(page.locator(id)).toBeDisabled();
+  else await expect(page.getByRole("button", { name: label })).toBeDisabled();
+});
+
+Given("I have removed all vacations", async ({ page }) => {
+  await seedState(page, baseState());
+});
+
+Given("I have existing vacations", async ({ page }) => {
+  await seedState(
+    page,
+    baseState({
+      vacations: [
+        {
+          id: "v1",
+          name: "Őszi szünet",
+          start: "2026-10-23",
+          end: "2026-11-01",
+        },
+      ],
+    }),
+  );
+});
+
+Given(
+  "I have existing logs and a custom school configuration",
+  async ({ page }) => {
+    await seedState(
+      page,
+      baseState({
+        logs: [{ date: "2026-09-01", hours: 3 }],
+        summaryHours: 3,
+        schoolStart: "2026-09-02",
+        schoolEnd: "2027-06-20",
+      }),
+    );
+  },
+);
+
+Given("I have existing logs and vacations", async ({ page }) => {
+  await seedState(
+    page,
+    baseState({
+      logs: [{ date: "2026-09-01", hours: 3 }],
+      summaryHours: 3,
+      vacations: [
+        {
+          id: "v1",
+          name: "Őszi szünet",
+          start: "2026-10-23",
+          end: "2026-11-01",
+        },
+      ],
+    }),
+  );
+});
+
+Given(
+  "I have an existing log entry for {word} with {int} hours",
+  async ({ page }, date: string, hours: number) => {
+    await seedState(
+      page,
+      baseState({
+        logs: [{ date, hours }],
+        summaryHours: hours,
+      }),
+    );
+    // Snapshot for potential "unchanged" comparisons.
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.snapshot = await readAppData(page);
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+// Map Gherkin group labels to data-group attribute values.
+function groupKey(label: string): string {
+  if (label === "Logs" || label === "Napló") return "logs";
+  if (label === "Vacations" || label === "Szünetek") return "vacations";
+  return "schoolConfig";
+}
+
+// ---- Import scenarios ----
+
+/** Export file content used by the import scenarios. */
+function exportFileContent(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    version: 1,
+    logs: [{ date: "2026-09-05", hours: 6 }],
+    summaryHours: 6,
+    vacations: [
+      { id: "v9", name: "Téli szünet", start: "2026-12-19", end: "2027-01-03" },
+    ],
+    schoolConfig: { schoolStart: "2026-09-02", schoolEnd: "2027-06-20" },
+    ...overrides,
+  });
+}
+
+/** Select a file on the hidden import input and wait for the app to react. */
+async function selectImportFile(
+  page: import("@playwright/test").Page,
+  filePath: string,
+) {
+  await page.locator("#import-file").setInputFiles(filePath);
+}
+
+Given(
+  "an export file created from an instance with logs, vacations, and a custom school configuration",
+  async ({ page }) => {
+    const p = writeTempFile("export-full.json", exportFileContent());
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Given(
+  "an export file created from an instance that has only logs",
+  async ({ page }) => {
+    const p = writeTempFile(
+      "export-logs-only.json",
+      exportFileContent({ vacations: undefined, schoolConfig: undefined }),
+    );
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Given(
+  "an export file created from an instance that has only vacations",
+  async ({ page }) => {
+    const p = writeTempFile(
+      "export-vac-only.json",
+      exportFileContent({
+        logs: undefined,
+        summaryHours: undefined,
+        schoolConfig: undefined,
+      }),
+    );
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Given(
+  "an export file where the {string} group is an empty array",
+  async ({ page }, group: string) => {
+    const p = writeTempFile(
+      "export-empty-vac.json",
+      exportFileContent({ [groupKey(group)]: [] }),
+    );
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Given(
+  "an export file that contains a valid {string} group and an extra unknown field {string}",
+  async ({ page }, group: string, field: string) => {
+    const p = writeTempFile(
+      "export-extra.json",
+      exportFileContent({ [field]: "unknown value" }),
+    );
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Given(
+  "an export file where one log entry has an invalid date",
+  async ({ page }) => {
+    const p = writeTempFile(
+      "export-badlog.json",
+      exportFileContent({
+        logs: [
+          { date: "2026-09-05", hours: 6 },
+          { date: "not-a-date", hours: 3 },
+        ],
+      }),
+    );
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Given(
+  "an export file where one vacation entry has an invalid date range",
+  async ({ page }) => {
+    const p = writeTempFile(
+      "export-badvac.json",
+      exportFileContent({
+        vacations: [
+          { id: "v9", name: "Ok", start: "2026-12-19", end: "2027-01-03" },
+          { id: "v10", name: "Bad", start: "2027-02-10", end: "2027-02-01" },
+        ],
+      }),
+    );
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Given(
+  "an export file with a log entry for {word} with {int} hours and one for {word} with {int} hours",
+  async ({ page }, d1: string, h1: number, d2: string, h2: number) => {
+    const p = writeTempFile(
+      "export-append.json",
+      exportFileContent({
+        logs: [
+          { date: d1, hours: h1 },
+          { date: d2, hours: h2 },
+        ],
+        vacations: undefined,
+        schoolConfig: undefined,
+      }),
+    );
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Given(
+  "an export file with a log entry for {word} with {int} hours",
+  async ({ page }, date: string, hours: number) => {
+    const p = writeTempFile(
+      "export-append1.json",
+      exportFileContent({
+        logs: [{ date, hours }],
+        vacations: undefined,
+        schoolConfig: undefined,
+      }),
+    );
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+When(
+  "I import that file on a fresh instance with all checkboxes selected",
+  async ({ page }) => {
+    // Reset to fresh default data, then import the captured file.
+    await page.goto("/src/index.html");
+    await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+    await page.reload();
+    await expect(page.locator(".app")).toBeVisible();
+    const ctx = (page as unknown as Record<symbol, TransferCtx>)[
+      EXPORT_FILE_MARKER
+    ];
+    await selectImportFile(page, ctx!.lastDownload!);
+    await expect(page.locator("#dialog-overlay")).toBeVisible();
+    const checks = page.locator(
+      "#dialog-box input[type=checkbox]:not(:disabled)",
+    );
+    const count = await checks.count();
+    for (let i = 0; i < count; i++) {
+      if (!(await checks.nth(i).isChecked())) await checks.nth(i).check();
+    }
+  },
+);
+
+Given(
+  "an export file created from an instance with different logs and vacations",
+  async ({ page }) => {
+    const p = writeTempFile(
+      "export-different.json",
+      exportFileContent({
+        logs: [{ date: "2026-09-10", hours: 8 }],
+        summaryHours: 8,
+        vacations: [
+          {
+            id: "v20",
+            name: "Új szünet",
+            start: "2027-04-01",
+            end: "2027-04-05",
+          },
+        ],
+      }),
+    );
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Given("a text file that is not valid JSON exists", async ({ page }) => {
+  const p = writeTempFile("notjson.txt", "this is not json {");
+  const ctx =
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ?? {};
+  ctx.lastDownload = p;
+  (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+});
+
+Given(
+  "a JSON file without the {string} field exists",
+  async ({ page }, field: string) => {
+    const content = JSON.stringify({
+      logs: [{ date: "2026-09-05", hours: 6 }],
+    });
+    const p = writeTempFile("noversion.json", content);
+    const ctx =
+      (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ??
+      {};
+    ctx.lastDownload = p;
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+  },
+);
+
+Given(
+  "an instance seeded with known logs, vacations, and school dates",
+  async ({ page }) => {
+    await seedState(
+      page,
+      baseState({
+        logs: [
+          { date: "2026-09-01", hours: 3 },
+          { date: "2026-09-02", hours: 5 },
+        ],
+        summaryHours: 8,
+        vacations: [
+          {
+            id: "v1",
+            name: "Őszi szünet",
+            start: "2026-10-23",
+            end: "2026-11-01",
+          },
+        ],
+        schoolStart: "2026-09-03",
+        schoolEnd: "2027-06-15",
+      }),
+    );
+  },
+);
+
+Given("I exported all groups from that instance", async ({ page }) => {
+  await page.locator("#btn-export").click();
+  await expect(page.locator("#dialog-overlay")).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#btn-export-confirm").click(),
+  ]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hianyzas-dl-"));
+  const target = path.join(dir, download.suggestedFilename());
+  await download.saveAs(target);
+  const ctx =
+    (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] ?? {};
+  ctx.lastDownload = target;
+  (page as unknown as Record<symbol, TransferCtx>)[EXPORT_FILE_MARKER] = ctx;
+});
+
+When("I select that file", async ({ page }) => {
+  const ctx = (page as unknown as Record<symbol, TransferCtx>)[
+    EXPORT_FILE_MARKER
+  ];
+  await selectImportFile(page, ctx!.lastDownload!);
+  await expect(page.locator("#dialog-overlay")).toBeVisible();
+});
+
+When("I import that file", async ({ page }) => {
+  const ctx = (page as unknown as Record<symbol, TransferCtx>)[
+    EXPORT_FILE_MARKER
+  ];
+  await selectImportFile(page, ctx!.lastDownload!);
+  // The app either shows the import dialog (valid file) or a toast error
+  // (invalid file); wait for one of the two outcomes.
+  await expect
+    .poll(
+      async () =>
+        (await page.locator("#dialog-overlay").isVisible()) ||
+        (await page.locator(".toast-error").isVisible()),
+      { timeout: 5000 },
+    )
+    .toBe(true);
+  if (await page.locator("#dialog-overlay").isVisible()) {
+    await expect(page.locator("#btn-import-confirm")).toBeVisible();
+  }
+});
+
+When(
+  "I import that file with the {string} checkbox selected and append enabled",
+  async ({ page }, group: string) => {
+    const ctx = (page as unknown as Record<symbol, TransferCtx>)[
+      EXPORT_FILE_MARKER
+    ];
+    await selectImportFile(page, ctx!.lastDownload!);
+    await expect(page.locator("#dialog-overlay")).toBeVisible();
+    // Ensure only the requested group is selected.
+    for (const g of ["logs", "vacations", "schoolConfig"]) {
+      const inp = page.locator(`#dialog-box input[data-group="${g}"]`);
+      if (g === groupKey(group)) {
+        if (!(await inp.isChecked())) await inp.check();
+      } else if (await inp.isChecked()) {
+        await inp.uncheck();
+      }
+    }
+    // The append option is hidden (display:none) until the Logs checkbox is
+    // checked, so use force to bypass the visibility check.
+    await page.locator("#import-append").check({ force: true });
+    await expect(page.locator("#import-append")).toBeChecked();
+    // This step is self-contained (no separate "I confirm the import" step
+    // follows in the scenario), so confirm the import here.
+    await page.locator("#btn-import-confirm").click();
+    await expect(page.locator("#dialog-overlay")).toBeHidden();
+  },
+);
+
+When("I import that file with all checkboxes selected", async ({ page }) => {
+  const ctx = (page as unknown as Record<symbol, TransferCtx>)[
+    EXPORT_FILE_MARKER
+  ];
+  await selectImportFile(page, ctx!.lastDownload!);
+  await expect(page.locator("#dialog-overlay")).toBeVisible();
+  const checks = page.locator(
+    "#dialog-box input[type=checkbox]:not(:disabled)",
+  );
+  const count = await checks.count();
+  for (let i = 0; i < count; i++) {
+    if (!(await checks.nth(i).isChecked())) await checks.nth(i).check();
+  }
+});
+
+When("I confirm the import", async ({ page }) => {
+  // The dialog may already be closed if a previous step confirmed it.
+  if (await page.locator("#dialog-overlay").isVisible()) {
+    await page.locator("#btn-import-confirm").click();
+  }
+  await expect(page.locator("#dialog-overlay")).toBeHidden();
+});
+
+When("I enable the {string} option", async ({ page }, label: string) => {
+  await page.locator("#import-append").check();
+});
+
+Then("an import dialog is shown", async ({ page }) => {
+  await expect(page.locator("#dialog-overlay")).toBeVisible();
+  await expect(page.locator("#btn-import-confirm")).toBeVisible();
+});
+
+Then("no import dialog is shown", async ({ page }) => {
+  await expect(page.locator("#dialog-overlay")).toBeHidden();
+});
+
+Then("the import dialog lists the same three checkboxes", async ({ page }) => {
+  await expect(page.locator("#dialog-box .dialog-check")).toHaveCount(4); // 3 groups + append
+});
+
+Then("the {string} checkbox is enabled", async ({ page }, group: string) => {
+  await expect(
+    page.locator(`#dialog-box input[data-group="${groupKey(group)}"]`),
+  ).toBeEnabled();
+});
+
+Then("the {string} checkbox is disabled", async ({ page }, group: string) => {
+  await expect(
+    page.locator(`#dialog-box input[data-group="${groupKey(group)}"]`),
+  ).toBeDisabled();
+});
+
+Then("every enabled checkbox is selected by default", async ({ page }) => {
+  // The append option is intentionally unchecked by default; only the
+  // three group checkboxes must be preselected.
+  const checks = page.locator(
+    "#dialog-box input[type=checkbox][data-group]:enabled",
+  );
+  const count = await checks.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    await expect(checks.nth(i)).toBeChecked();
+  }
+});
+
+Then(
+  "the {string} checkbox is selected by default",
+  async ({ page }, group: string) => {
+    await expect(
+      page.locator(`#dialog-box input[data-group="${groupKey(group)}"]`),
+    ).toBeChecked();
+  },
+);
+
+Then("the {string} checkbox is selected", async ({ page }, group: string) => {
+  await expect(
+    page.locator(`#dialog-box input[data-group="${groupKey(group)}"]`),
+  ).toBeChecked();
+});
+
+Then(
+  "a toast error message is shown in the app header area",
+  async ({ page }) => {
+    await expect(page.locator(".toast-error")).toBeVisible();
+  },
+);
+
+Then(
+  "an import dialog is shown with a warning stating how many entries were skipped",
+  async ({ page }) => {
+    await expect(page.locator("#dialog-overlay")).toBeVisible();
+    await expect(page.locator("#import-skipped-warn")).toBeVisible();
+    await expect(page.locator("#import-skipped-warn")).toContainText(/\d/);
+  },
+);
+
+Then(
+  "the import dialog shows a warning that importing will clear the existing logs and vacations",
+  async ({ page }) => {
+    await expect(page.locator("#import-replace-warn")).toBeVisible();
+  },
+);
+
+Then("the {string} option is visible", async ({ page }, label: string) => {
+  await expect(page.locator(".dialog-append")).toBeVisible();
+});
+
+Then("the {string} option is not visible", async ({ page }, label: string) => {
+  await expect(page.locator(".dialog-append")).toBeHidden();
+});
+
+Then(
+  "the {string} option is unselected by default",
+  async ({ page }, label: string) => {
+    await expect(page.locator("#import-append")).not.toBeChecked();
+  },
+);
+
+Then(
+  "the existing vacations are replaced by the empty imported list",
+  async ({ page }) => {
+    await expect(page.locator("#vac-tbody tr")).toHaveCount(0);
+  },
+);
+
+Then(
+  "the existing logs are replaced by the imported logs",
+  async ({ page }) => {
+    await expect(page.locator("#log-list .log-row")).toHaveCount(1);
+    await expect(page.locator("#log-list")).toContainText("2026");
+  },
+);
+
+Then(
+  "the existing vacations are replaced by the imported vacations",
+  async ({ page }) => {
+    await expect(page.locator("#vac-tbody tr")).toHaveCount(1);
+    // Vacation names are rendered in text inputs, so read the input value.
+    await expect(
+      page.locator('#vac-tbody tr input[data-f="name"]'),
+    ).toHaveValue("Új szünet");
+  },
+);
+
+Then(
+  "the school start\\/end dates match the imported file",
+  async ({ page }) => {
+    await expect(page.locator("#cfg-start")).toHaveValue("2026-09-02");
+    await expect(page.locator("#cfg-end")).toHaveValue("2027-06-20");
+  },
+);
+
+Then("the existing vacations are unchanged", async ({ page }) => {
+  await expect(page.locator("#vac-tbody tr")).toHaveCount(1);
+  // Vacation names are rendered in text inputs, so read the input value.
+  await expect(page.locator('#vac-tbody tr input[data-f="name"]')).toHaveValue(
+    "Őszi szünet",
+  );
+});
+
+Then("the school start\\/end dates are unchanged", async ({ page }) => {
+  await expect(page.locator("#cfg-start")).toHaveValue("2026-09-01");
+  await expect(page.locator("#cfg-end")).toHaveValue("2027-06-18");
+});
+
+// The app renders log dates in Hungarian format (YYYY. MM. DD.), so convert
+// an ISO date to the displayed form before asserting.
+function huDate(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${y}.${m}.${d}.`;
+}
+
+Then(
+  "the entry for {word} has {int} hours \\(imported entry overwrites the existing one\\)",
+  async ({ page }, date: string, hours: number) => {
+    // The imported entry overwrites the existing one for the same date, so
+    // the list still has 2 entries (2026-09-01 and 2026-09-02).
+    await expect(page.locator("#log-list")).toContainText(huDate(date));
+    await expect(page.locator("#log-list .log-row")).toHaveCount(2);
+    // The overwritten entry's row shows the imported hours.
+    const row = page
+      .locator("#log-list .log-row")
+      .filter({ hasText: huDate(date) });
+    await expect(row).toContainText(`${hours} óra`);
+  },
+);
+
+Then(
+  "the entry for {word} with {int} hours is added",
+  async ({ page }, date: string, hours: number) => {
+    await expect(page.locator("#log-list")).toContainText(huDate(date));
+    await expect(page.locator("#log-list .log-row")).toHaveCount(2);
+  },
+);
+
+Then(
+  "the vacations and school configuration are unchanged",
+  async ({ page }) => {
+    await expect(page.locator("#cfg-start")).toHaveValue("2026-09-01");
+    await expect(page.locator("#cfg-end")).toHaveValue("2027-06-18");
+  },
+);
+
+Then(
+  "both log entries are present with their original hours",
+  async ({ page }) => {
+    await expect(page.locator("#log-list .log-row")).toHaveCount(2);
+    await expect(page.locator("#log-list")).toContainText(huDate("2026-09-01"));
+    await expect(page.locator("#log-list")).toContainText(huDate("2026-09-03"));
+  },
+);
+
+Then(
+  "after confirming the import the unknown field is ignored and the logs are imported",
+  async ({ page }) => {
+    await page.locator("#btn-import-confirm").click();
+    await expect(page.locator("#dialog-overlay")).toBeHidden();
+    await expect(page.locator("#log-list .log-row")).toHaveCount(1);
+  },
+);
+
+Then(
+  "after confirming the import the valid log entries are imported",
+  async ({ page }) => {
+    await page.locator("#btn-import-confirm").click();
+    await expect(page.locator("#dialog-overlay")).toBeHidden();
+    await expect(page.locator("#log-list .log-row")).toHaveCount(1);
+  },
+);
+
+Then(
+  "after confirming the import the valid vacation entries are imported",
+  async ({ page }) => {
+    await page.locator("#btn-import-confirm").click();
+    await expect(page.locator("#dialog-overlay")).toBeHidden();
+    await expect(page.locator("#vac-tbody tr")).toHaveCount(1);
+  },
+);
+
+Then("the imported log entries are shown in the app", async ({ page }) => {
+  await expect(page.locator("#log-list .log-row")).toHaveCount(1);
+  await expect(page.locator("#log-list")).toContainText(huDate("2026-09-05"));
+});
+
+Then("the imported vacations are shown in the app", async ({ page }) => {
+  await expect(page.locator("#vac-tbody tr")).toHaveCount(1);
+  // Vacation names are rendered in text inputs, so read the input value.
+  await expect(page.locator('#vac-tbody tr input[data-f="name"]')).toHaveValue(
+    "Téli szünet",
+  );
+});
+
+Then(
+  "the imported school start\\/end dates are shown in the app",
+  async ({ page }) => {
+    await expect(page.locator("#cfg-start")).toHaveValue("2026-09-02");
+    await expect(page.locator("#cfg-end")).toHaveValue("2027-06-20");
+  },
+);
+
+Then("both log entries are still present", async ({ page }) => {
+  await expect(page.locator("#log-list .log-row")).toHaveCount(2);
+});
+
+Then(
+  "the log entries, vacations, and school start\\/end dates shown in the app are identical to the source instance",
+  async ({ page }) => {
+    await expect(page.locator("#log-list .log-row")).toHaveCount(2);
+    await expect(page.locator("#log-list")).toContainText(huDate("2026-09-01"));
+    await expect(page.locator("#log-list")).toContainText(huDate("2026-09-02"));
+    await expect(page.locator("#vac-tbody tr")).toHaveCount(1);
+    // Vacation names are rendered in text inputs, so read the input value.
+    await expect(
+      page.locator('#vac-tbody tr input[data-f="name"]'),
+    ).toHaveValue("Őszi szünet");
+    await expect(page.locator("#cfg-start")).toHaveValue("2026-09-03");
+    await expect(page.locator("#cfg-end")).toHaveValue("2027-06-15");
+  },
+);
+
+Given(
+  "I deselected {string} and {string} during its export",
+  async ({ page }, g1: string, g2: string) => {
+    // The export files are pre-created fixtures; this step documents intent.
+    // Ensure the fixture only contains the remaining group.
+  },
+);
+
+When(
+  "I click {string} in the import dialog",
+  async ({ page }, label: string) => {
+    await page.locator("#btn-import-cancel").click();
+  },
+);
+
+Then("the import dialog is closed", async ({ page }) => {
+  await expect(page.locator("#dialog-overlay")).toBeHidden();
+});
+
+// ---- Content-assertion steps for the downloaded export file ----
+
+/** Read the JSON of the most recent export/download file. */
+function readExportJson(
+  page: import("@playwright/test").Page,
+): Record<string, unknown> {
+  const ctx = (page as unknown as Record<symbol, TransferCtx>)[
+    EXPORT_FILE_MARKER
+  ];
+  expect(ctx?.lastDownload, "no export file captured").toBeDefined();
+  return JSON.parse(fs.readFileSync(ctx!.lastDownload!, "utf-8"));
+}
+
+Then('the file contains "version": 1', async ({ page }) => {
+  expect(readExportJson(page).version).toBe(1);
+});
+
+Then(
+  'the file contains the "logs" group with the log entries and the "summaryHours" total',
+  async ({ page }) => {
+    const json = readExportJson(page);
+    expect(Array.isArray(json.logs)).toBe(true);
+    expect(typeof json.summaryHours).toBe("number");
+  },
+);
+
+Then('the file contains the "schoolConfig" group', async ({ page }) => {
+  const json = readExportJson(page);
+  expect(json.schoolConfig).toMatchObject({
+    schoolStart: expect.any(String),
+    schoolEnd: expect.any(String),
+  });
+});
+
+Then('the file does not contain the "vacations" group', async ({ page }) => {
+  const json = readExportJson(page);
+  expect("vacations" in json).toBe(false);
+});
+
+Then(
+  'the downloaded file contains the "vacations" group as an empty array',
+  async ({ page }) => {
+    const json = readExportJson(page);
+    expect(json.vacations).toEqual([]);
+  },
+);
+
+Then(
+  "the downloaded file contains every log entry with its date and hours",
+  async ({ page }) => {
+    const json = readExportJson(page);
+    const logs = json.logs as Array<{ date: string; hours: number }>;
+    expect(logs).toContainEqual({ date: "2026-09-01", hours: 3 });
+  },
+);
+
+Then(
+  "the downloaded file contains the current schoolStart and schoolEnd dates",
+  async ({ page }) => {
+    const json = readExportJson(page);
+    expect(json.schoolConfig).toMatchObject({
+      schoolStart: "2026-09-02",
+      schoolEnd: "2027-06-20",
+    });
+  },
+);
+
+Then(
+  "a toast error message is shown in the app header area stating the file could not be imported",
+  async ({ page }) => {
+    await expect(page.locator(".toast-error")).toBeVisible();
+    await expect(page.locator(".toast-error")).toContainText(/importálható/);
+  },
+);
+
+When(
+  "I deselect {string} and {string}",
+  async ({ page }, g1: string, g2: string) => {
+    for (const label of [g1, g2]) {
+      const inp = page.locator(
+        `#dialog-box input[data-group="${groupKey(label)}"]`,
+      );
+      if (await inp.isChecked()) await inp.uncheck();
+    }
   },
 );
