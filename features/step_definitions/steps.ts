@@ -250,7 +250,8 @@ Then("the log list should be empty", async ({ page }) => {
 // ---------- Recent extrapolation steps ----------
 
 Then("the recent extrapolation should not be visible", async ({ page }) => {
-  await expect(page.locator(".burnup-recent-marker")).toHaveCount(0);
+  // Hidden means either not rendered at all, or hidden via a legend toggle.
+  await expect(page.locator(".burnup-recent-marker")).toBeHidden();
 });
 
 Then("the recent extrapolation should be visible", async ({ page }) => {
@@ -360,6 +361,48 @@ When(
     // Find the row with the specific date and click its delete button
     const row = page.locator(`#log-list .log-row[data-date="${date}"]`);
     await row.locator('[data-a="del"]').click();
+  },
+);
+
+// ---------- Burn-up legend toggle steps ----------
+
+Then("the burn-up legend should not be visible", async ({ page }) => {
+  await expect(page.locator(".burnup-legend")).toHaveCount(0);
+});
+
+Then(
+  "the burn-up legend should show {int} chips",
+  async ({ page }, count: number) => {
+    await expect(page.locator(".burnup-legend .burnup-chip")).toHaveCount(
+      count,
+    );
+  },
+);
+
+When(
+  "I toggle off the {string} prediction chip",
+  async ({ page }, kind: string) => {
+    await page.locator(`.burnup-chip[data-kind="${kind}"]`).click();
+  },
+);
+
+When(
+  "I toggle on the {string} prediction chip",
+  async ({ page }, kind: string) => {
+    await page.locator(`.burnup-chip[data-kind="${kind}"]`).click();
+  },
+);
+
+Then("the full-year estimation marker should be hidden", async ({ page }) => {
+  await expect(page.locator(".burnup-estimate-marker")).toBeHidden();
+});
+
+Then(
+  "the {string} prediction chip should be marked as off",
+  async ({ page }, kind: string) => {
+    const chip = page.locator(`.burnup-chip[data-kind="${kind}"]`);
+    await expect(chip).toHaveClass(/off/);
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
   },
 );
 

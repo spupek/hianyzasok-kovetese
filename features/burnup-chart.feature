@@ -182,3 +182,49 @@ Feature: Burn-up chart for cumulative absence hours
     And I add 15 hours of absence on "2026-12-10"
     And I remove the absence entry on "2026-12-10"
     Then the recent extrapolation should not be visible
+
+  # ---- Legend toggles ----
+  # The two prediction overlays (full-year estimate, recent extrapolation)
+  # can collide. A legend of clickable chips below the gauge lets the user
+  # hide/show each overlay independently. The choice is not persisted.
+
+  Scenario: Legend chips appear when predictions are available
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-12-10"
+    Then the burn-up legend should show 2 chips
+
+  Scenario: Legend chips are hidden when no absences are logged
+    When I open the "log" tab
+    Then the burn-up legend should not be visible
+
+  Scenario: Toggling off the full-year estimate hides its marker
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-12-10"
+    And I toggle off the "full" prediction chip
+    Then the full-year estimation marker should be hidden
+    And the recent extrapolation should be visible
+
+  Scenario: Toggling off the recent extrapolation hides its marker
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-12-10"
+    And I toggle off the "recent" prediction chip
+    Then the recent extrapolation should not be visible
+    And the burn-up chart should show an estimation marker
+
+  Scenario: Toggling a prediction chip back on restores its marker
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-12-10"
+    And I toggle off the "recent" prediction chip
+    And I toggle on the "recent" prediction chip
+    Then the recent extrapolation should be visible
+
+  Scenario: Toggled-off chip is visually marked
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-12-10"
+    And I toggle off the "full" prediction chip
+    Then the "full" prediction chip should be marked as off

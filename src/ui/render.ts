@@ -519,6 +519,7 @@ export function renderBurnupChart(
 
   // Remove any previous burn-up overlay before re-rendering.
   box.querySelectorAll(".burnup-overlay").forEach((el) => el.remove());
+  box.querySelectorAll(".burnup-legend").forEach((el) => el.remove());
 
   if (activeTab !== "log" || !logs.length) return;
 
@@ -619,7 +620,13 @@ export function renderBurnupChart(
   });
 
   // Estimation point and dotted line from last point to estimation.
+  // Wrapped in a <g> so the legend chip can toggle its visibility.
   const estimate = computeBurnupEstimate(cal, pred);
+  const fullGroup = svgEl("g", {
+    class: "burnup-estimate-group",
+    "data-kind": "full",
+  });
+  svg.appendChild(fullGroup);
   if (estimate) {
     const lastPoint = points[points.length - 1]!;
     const lastPx = dateX(lastPoint.utc);
@@ -628,7 +635,7 @@ export function renderBurnupChart(
     const estPy = hourY(estimate.clamped);
 
     // Dotted line from last point to estimation
-    svg.appendChild(
+    fullGroup.appendChild(
       svgEl("line", {
         x1: lastPx.toFixed(2),
         y1: lastPy.toFixed(2),
@@ -643,7 +650,7 @@ export function renderBurnupChart(
 
     // Estimation marker (diamond shape)
     const markerSize = 4;
-    svg.appendChild(
+    fullGroup.appendChild(
       svgEl("path", {
         d: `M ${estPx} ${estPy - markerSize} L ${estPx + markerSize} ${estPy} L ${estPx} ${estPy + markerSize} L ${estPx - markerSize} ${estPy} Z`,
         fill: color,
@@ -665,7 +672,7 @@ export function renderBurnupChart(
     // Estimation label
     const labelX = estPx > X1 - 80 ? estPx - 4 : estPx + 4;
     const labelAnchor = estPx > X1 - 80 ? "end" : "start";
-    svg.appendChild(
+    fullGroup.appendChild(
       svgEl(
         "text",
         {
@@ -683,8 +690,14 @@ export function renderBurnupChart(
   }
 
   // Recent-only extrapolation overlay (last 25 active days window).
+  // Wrapped in a <g> so the legend chip can toggle its visibility.
   const recentPred = predictRecent(cal, logs);
   const recent = computeBurnupEstimate(cal, recentPred, "recent");
+  const recentGroup = svgEl("g", {
+    class: "burnup-recent-group",
+    "data-kind": "recent",
+  });
+  svg.appendChild(recentGroup);
   if (recent) {
     const lastPoint = points[points.length - 1]!;
     const lastPx = dateX(lastPoint.utc);
@@ -693,7 +706,7 @@ export function renderBurnupChart(
     const recPy = hourY(recent.clamped);
 
     // Dotted line from last logged point to recent estimation
-    svg.appendChild(
+    recentGroup.appendChild(
       svgEl("line", {
         x1: lastPx.toFixed(2),
         y1: lastPy.toFixed(2),
@@ -708,7 +721,7 @@ export function renderBurnupChart(
 
     // Recent marker (triangle shape – visually distinct from the diamond)
     const triSize = 5;
-    svg.appendChild(
+    recentGroup.appendChild(
       svgEl("path", {
         d: `M ${recPx} ${recPy - triSize} L ${recPx + triSize} ${recPy + triSize} L ${recPx - triSize} ${recPy + triSize} Z`,
         fill: "#7c3aed",
@@ -730,7 +743,7 @@ export function renderBurnupChart(
     // Recent label
     const recLabelX = recPx > X1 - 80 ? recPx - 4 : recPx + 4;
     const recLabelAnchor = recPx > X1 - 80 ? "end" : "start";
-    svg.appendChild(
+    recentGroup.appendChild(
       svgEl(
         "text",
         {
@@ -749,6 +762,68 @@ export function renderBurnupChart(
 
   box.appendChild(svg);
   attachBurnupTooltip(svg, box);
+  attachBurnupLegend(box, svg, {
+    full: !!estimate,
+    recent: !!recent,
+  });
+}
+
+/**
+ * Render the burn-up legend as clickable chips below the gauge.
+ * Each chip toggles the visibility of one prediction overlay (full-year
+ * estimate / recent extrapolation). Visibility is intentionally NOT
+ * persisted – it resets on every full re-render.
+ */
+function attachBurnupLegend(
+  box: HTMLElement,
+  svg: SVGElement,
+  kinds: { full: boolean; recent: boolean },
+): void {
+  const legend = document.createElement("div");
+  legend.className = "burnup-legend";
+
+  const addChip = (
+    kind: "full" | "recent",
+    label: string,
+    swatchClass: string,
+    groupClass: string,
+  ) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "burnup-chip";
+    chip.setAttribute("data-kind", kind);
+    chip.setAttribute("aria-pressed", "true");
+    const swatch = document.createElement("span");
+    swatch.className = `burnup-swatch ${swatchClass}`;
+    chip.appendChild(swatch);
+    chip.appendChild(document.createTextNode(label));
+    chip.onclick = () => {
+      const group = svg.querySelector(`.${groupClass}`);
+      if (!group) return;
+      const off = chip.classList.toggle("off");
+      chip.setAttribute("aria-pressed", off ? "false" : "true");
+      (group as SVGElement).style.display = off ? "none" : "";
+    };
+    legend.appendChild(chip);
+  };
+
+  if (kinds.full) {
+    addChip(
+      "full",
+      t("burnup.legendFull"),
+      "swatch-diamond",
+      "burnup-estimate-group",
+    );
+  }
+  if (kinds.recent) {
+    addChip(
+      "recent",
+      t("burnup.legendRecent"),
+      "swatch-triangle",
+      "burnup-recent-group",
+    );
+  }
+  if (legend.childNodes.length) box.appendChild(legend);
 }
 
 /**
