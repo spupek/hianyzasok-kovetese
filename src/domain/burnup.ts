@@ -24,6 +24,8 @@ export interface BurnupEstimate {
   clamped: number;
   /** Clamped hours as a 0..1 ratio of LIMIT. */
   ratio: number;
+  /** Whether this is a full-year or recent-only estimate. */
+  kind?: "full" | "recent";
 }
 
 /**
@@ -62,6 +64,7 @@ export function computeBurnupPoints(
 export function computeBurnupEstimate(
   cal: Calendar,
   pred: Prediction,
+  kind: "full" | "recent" = "full",
 ): BurnupEstimate | null {
   if (!pred.hasData || !pred.estimateDate || pred.expected === undefined) {
     return null;
@@ -80,6 +83,7 @@ export function computeBurnupEstimate(
     hours,
     clamped,
     ratio: clamped / LIMIT,
+    kind,
   };
 }
 

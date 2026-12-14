@@ -84,3 +84,75 @@ Feature: Burn-up chart for cumulative absence hours
     And I add 10 hours of absence on "2026-09-15"
     And I add 15 hours of absence on "2026-09-20"
     Then the burn-up chart estimation marker should have data attributes
+
+  # ---- Extension: recent-only extrapolation ----
+  # A second estimation overlay based ONLY on the recent absence window
+  # (last 25 active days). It shows how the current (possibly accelerating)
+  # absence frequency would impact the end-of-year total, independently of
+  # the full-year blended prediction.
+
+  Scenario: Recent extrapolation is hidden when no absences are logged
+    When I open the "log" tab
+    Then the recent extrapolation should not be visible
+
+  Scenario: Recent extrapolation appears when absences are logged
+    When I open the "log" tab
+    And I add 5 hours of absence
+    Then the recent extrapolation should be visible
+
+  Scenario: Recent extrapolation is hidden on non-log tabs
+    When I open the "log" tab
+    And I add 5 hours of absence
+    And I open the "summary" tab
+    Then the recent extrapolation should not be visible
+
+  Scenario: Recent extrapolation uses only recent data
+    When I open the "log" tab
+    And I add 100 hours of absence on "2026-09-15"
+    And I add 2 hours of absence on "2026-12-10"
+    Then the recent extrapolation value should be based only on the recent absence window
+    And the recent extrapolation value should be lower than the full-year estimation value
+
+  Scenario: Recent extrapolation reflects an accelerating trend
+    When I open the "log" tab
+    And I add 1 hours of absence on "2026-09-15"
+    And I add 1 hours of absence on "2026-10-15"
+    And I add 8 hours of absence on "2026-12-01"
+    And I add 8 hours of absence on "2026-12-08"
+    Then the recent extrapolation value should be higher than the full-year estimation value
+
+  Scenario: Recent extrapolation is connected to the last logged point with a dotted line
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-12-10"
+    Then the recent extrapolation should have a dotted line from the last logged point
+
+  Scenario: Recent extrapolation marker shows expected hours
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-12-10"
+    Then the recent extrapolation marker should have data attributes
+
+  Scenario: Recent extrapolation marker is visually distinct from the full-year estimation marker
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-12-10"
+    Then the recent extrapolation marker should have a different shape or style than the full-year estimation marker
+
+  Scenario: Recent extrapolation respects the limit
+    When I open the "log" tab
+    And I add 240 hours of absence on "2026-12-01"
+    And I add 20 hours of absence on "2026-12-10"
+    Then the recent extrapolation marker should be clamped to the limit of 250 hours
+
+  Scenario: Recent extrapolation is hidden when the recent window has no data
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    Then the recent extrapolation should not be visible
+
+  Scenario: Recent extrapolation updates when absences are removed
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-12-10"
+    And I remove the absence entry on "2026-12-10"
+    Then the recent extrapolation should not be visible

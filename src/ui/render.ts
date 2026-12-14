@@ -15,6 +15,7 @@ import {
   computeBurnupPoints,
   computeBurnupEstimate,
 } from "../domain/burnup.js";
+import { predictRecent } from "../domain/prediction.js";
 import type {
   AppState,
   Calendar,
@@ -647,8 +648,10 @@ export function renderBurnupChart(
         stroke: "#fff",
         "stroke-width": "1",
         class: "burnup-estimate-marker",
+        "data-kind": "full",
         "data-iso": estimate.iso,
         "data-hours": estimate.clamped,
+        "data-expected": estimate.hours,
       }),
     );
 
@@ -668,6 +671,66 @@ export function renderBurnupChart(
           class: "burnup-estimate-label",
         },
         t("burnup.estimate", { hours: estimate.hours }),
+      ),
+    );
+  }
+
+  // Recent-only extrapolation overlay (last 25 active days window).
+  const recentPred = predictRecent(cal, logs);
+  const recent = computeBurnupEstimate(cal, recentPred, "recent");
+  if (recent) {
+    const lastPoint = points[points.length - 1]!;
+    const lastPx = dateX(lastPoint.utc);
+    const lastPy = hourY(lastPoint.clamped);
+    const recPx = dateX(recent.utc);
+    const recPy = hourY(recent.clamped);
+
+    // Dotted line from last logged point to recent estimation
+    svg.appendChild(
+      svgEl("line", {
+        x1: lastPx.toFixed(2),
+        y1: lastPy.toFixed(2),
+        x2: recPx.toFixed(2),
+        y2: recPy.toFixed(2),
+        stroke: "#7c3aed",
+        "stroke-width": "2",
+        "stroke-dasharray": "4,4",
+        class: "burnup-recent-line",
+      }),
+    );
+
+    // Recent marker (triangle shape – visually distinct from the diamond)
+    const triSize = 5;
+    svg.appendChild(
+      svgEl("path", {
+        d: `M ${recPx} ${recPy - triSize} L ${recPx + triSize} ${recPy + triSize} L ${recPx - triSize} ${recPy + triSize} Z`,
+        fill: "#7c3aed",
+        stroke: "#fff",
+        "stroke-width": "1",
+        class: "burnup-recent-marker",
+        "data-kind": "recent",
+        "data-iso": recent.iso,
+        "data-hours": recent.clamped,
+        "data-expected": recent.hours,
+      }),
+    );
+
+    // Recent label
+    const recLabelX = recPx > X1 - 80 ? recPx - 4 : recPx + 4;
+    const recLabelAnchor = recPx > X1 - 80 ? "end" : "start";
+    svg.appendChild(
+      svgEl(
+        "text",
+        {
+          x: recLabelX.toFixed(2),
+          y: (recPy + 14).toFixed(2),
+          "font-size": "10",
+          "font-weight": "600",
+          "text-anchor": recLabelAnchor,
+          fill: "#7c3aed",
+          class: "burnup-recent-label",
+        },
+        t("burnup.recent", { hours: recent.hours }),
       ),
     );
   }
@@ -779,6 +842,7 @@ export function renderLogs(
 
       const row = document.createElement("div");
       row.className = "log-row";
+      row.setAttribute("data-date", item.date);
       row.innerHTML = `
         <div><strong>${fmtHu(item.date)}</strong>${note}</div>
         <div class="row-acts">

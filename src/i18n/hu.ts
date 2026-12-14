@@ -105,6 +105,7 @@ export const HU = {
 
   // ---- Burn-up chart ----
   "burnup.estimate": "~{hours} óra",
+  "burnup.recent": "~{hours} óra ( közeli ütem)",
 
   // ---- Status / KPI strip (domain/logic.ts) ----
   "status.headerSub":
