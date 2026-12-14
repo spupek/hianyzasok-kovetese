@@ -3,6 +3,7 @@ import {
   computeBurnupPoints,
   computeBurnupEstimate,
   burnupGradientColor,
+  burnupTooltipText,
 } from "./burnup.js";
 import { LIMIT, DAY_MS } from "../constants.js";
 import type { Calendar, LogItem, Prediction } from "./types.js";
@@ -100,6 +101,30 @@ describe("computeBurnupPoints", () => {
     const original = JSON.parse(JSON.stringify(logs));
     computeBurnupPoints(cal, logs);
     expect(logs).toEqual(original);
+  });
+});
+
+describe("burnupTooltipText", () => {
+  it("formats date, hours and percent", () => {
+    const text = burnupTooltipText("2026-09-15", 10, 10 / LIMIT);
+    expect(text).toContain("2026.09.15");
+    expect(text).toContain("10");
+    expect(text).toContain(`${Math.round((10 / LIMIT) * 100)}%`);
+  });
+
+  it("rounds the percent to an integer", () => {
+    const text = burnupTooltipText("2026-09-15", 3, 3 / LIMIT);
+    expect(text).toContain(`${Math.round((3 / LIMIT) * 100)}%`);
+  });
+
+  it("shows 100% at the limit", () => {
+    const text = burnupTooltipText("2026-09-15", LIMIT, 1);
+    expect(text).toContain("100%");
+  });
+
+  it("keeps one decimal for fractional hours", () => {
+    const text = burnupTooltipText("2026-09-15", 2.5, 2.5 / LIMIT);
+    expect(text).toContain("2.5");
   });
 });
 

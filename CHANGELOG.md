@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.0](https://github.com/spupek/hianyzasok-kovetese/compare/v1.2.0...v1.3.0) (2026-12-14)
+
+
+### Features
+
+* **domain:** add recent-window extrapolation to burn-up chart ([f64a5f3](https://github.com/spupek/hianyzasok-kovetese/commit/f64a5f352ca186a5fd1421d3dd91dd9992937d28240082367e34f51c6b16d8e4))
+* **ui:** add hover tooltips to burn-up chart markers ([e408c98](https://github.com/spupek/hianyzasok-kovetese/commit/e408c9879dce511402f9531dec8d0d2d021771b92a03302121737d55eda909b0))
+* **ui:** add legend chips to toggle burn-up prediction overlays ([b491c2b](https://github.com/spupek/hianyzasok-kovetese/commit/b491c2b4b3368b9e15aaed7687c6169201e44503b6c5346a894bd7c65ed98df1))
+
 ## [1.2.0](https://github.com/spupek/hianyzasok-kovetese/compare/v1.1.0...v1.2.0) (2026-12-13)
 
 
