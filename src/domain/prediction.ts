@@ -128,3 +128,80 @@ export function predict(cal: Calendar, logs: LogItem[]): Prediction {
     estimateDate,
   };
 }
+
+/**
+ * Predict the total missed hours using ONLY the recent absence window
+ * (last 25 active days). No Bayes prior, no blend – pure recent rate.
+ * Returns hasData: false if the recent window has no logged hours.
+ */
+export function predictRecent(cal: Calendar, logs: LogItem[]): Prediction {
+  const N = cal.totalActive;
+  const totalLogged = logs.reduce((s, x) => s + Number(x.hours), 0);
+  if (!N || !logs.length || !totalLogged)
+    return { hasData: false, totalLogged };
+
+  const obsDays = Math.max(1, cal.elapsed);
+  const recentWin = Math.min(25, obsDays);
+  const recentStart = Math.max(0, obsDays - recentWin);
+
+  let recentHours = 0;
+  logs.forEach((item) => {
+    const t = parseISO(item.date);
+    const h = Number(item.hours) || 0;
+    // Only count logs that are in the past (not future scheduled)
+    if (t > cal.tUTC && cal.tUTC <= cal.eUTC) return; // future log
+    let aIdx = 0;
+    for (let i = 0; i < cal.activeDays.length; i++) {
+      if (cal.activeDays[i]!.utc <= t) aIdx = i;
+      else break;
+    }
+    if (aIdx >= recentStart) recentHours += h;
+  });
+
+  if (recentHours === 0) return { hasData: false, totalLogged };
+
+  const sumW = cal.activeDays.reduce((s, d) => s + d.weight, 0) || N;
+  const norm = N / sumW;
+
+  let effRecent = 0,
+    effRem = 0;
+  for (let i = 0; i < N; i++) {
+    const w = cal.activeDays[i]!.weight * norm;
+    if (i < obsDays) {
+      if (i >= recentStart) effRecent += w;
+    } else {
+      effRem += w;
+    }
+  }
+
+  if (effRecent < 1) return { hasData: false, totalLogged };
+
+  const dailyRate = recentHours / effRecent;
+  const expected = Math.round(totalLogged + dailyRate * effRem);
+
+  let estimateDate: string | null = null;
+  if (expected >= LIMIT) {
+    // Find the date when the limit is reached
+    let run = totalLogged;
+    for (let i = obsDays; i < N; i++) {
+      run += dailyRate * cal.activeDays[i]!.weight * norm;
+      if (run >= LIMIT) {
+        estimateDate = cal.activeDays[i]!.iso;
+        break;
+      }
+    }
+    if (!estimateDate) estimateDate = cal.activeDays[N - 1]?.iso ?? null;
+  } else {
+    estimateDate = cal.activeDays[N - 1]?.iso ?? null;
+  }
+
+  return {
+    hasData: true,
+    totalLogged,
+    obsDays,
+    remDays: Math.max(0, N - obsDays),
+    dailyRate,
+    expected,
+    estimateDate,
+  };
+}

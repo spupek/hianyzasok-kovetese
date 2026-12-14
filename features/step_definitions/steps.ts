@@ -201,6 +201,44 @@ Then(
   },
 );
 
+// ---------- Burn-up tooltip steps ----------
+
+Then(
+  "the first marker tooltip should contain {string}",
+  async ({ page }, text: string) => {
+    const marker = page.locator(".burnup-marker").first();
+    await expect(marker).toHaveAttribute("data-tooltip", new RegExp(text));
+  },
+);
+
+Then(
+  "the estimation marker tooltip should contain {string}",
+  async ({ page }, text: string) => {
+    const marker = page.locator(".burnup-estimate-marker");
+    await expect(marker).toHaveAttribute("data-tooltip", new RegExp(text));
+  },
+);
+
+Then("the burn-up tooltip should be hidden", async ({ page }) => {
+  const tip = page.locator(".burnup-tooltip");
+  await expect(tip).toBeHidden();
+});
+
+When("I hover the first burn-up marker", async ({ page }) => {
+  await page.locator(".burnup-marker").first().hover({ force: true });
+});
+
+Then("the burn-up tooltip should be visible", async ({ page }) => {
+  await expect(page.locator(".burnup-tooltip")).toBeVisible();
+});
+
+Then(
+  "the burn-up tooltip should contain {string}",
+  async ({ page }, text: string) => {
+    await expect(page.locator(".burnup-tooltip")).toContainText(text);
+  },
+);
+
 Then("the log list should contain one entry", async ({ page }) => {
   await expect(page.locator("#log-list .log-row")).toHaveCount(1);
 });
@@ -208,6 +246,165 @@ Then("the log list should contain one entry", async ({ page }) => {
 Then("the log list should be empty", async ({ page }) => {
   await expect(page.locator("#log-list .log-row")).toHaveCount(0);
 });
+
+// ---------- Recent extrapolation steps ----------
+
+Then("the recent extrapolation should not be visible", async ({ page }) => {
+  // Hidden means either not rendered at all, or hidden via a legend toggle.
+  await expect(page.locator(".burnup-recent-marker")).toBeHidden();
+});
+
+Then("the recent extrapolation should be visible", async ({ page }) => {
+  await expect(page.locator(".burnup-recent-marker")).toHaveCount(1);
+});
+
+Then(
+  "the recent extrapolation should have a dotted line from the last logged point",
+  async ({ page }) => {
+    const line = page.locator(".burnup-recent-line");
+    await expect(line).toHaveCount(1);
+    await expect(line).toHaveAttribute("stroke-dasharray", "4,4");
+  },
+);
+
+Then(
+  "the recent extrapolation marker should have data attributes",
+  async ({ page }) => {
+    const marker = page.locator(".burnup-recent-marker");
+    await expect(marker).toHaveAttribute("data-iso", /.+/);
+    await expect(marker).toHaveAttribute("data-hours", /.+/);
+    await expect(marker).toHaveAttribute("data-expected", /.+/);
+  },
+);
+
+Then(
+  "the recent extrapolation marker should have a different shape or style than the full-year estimation marker",
+  async ({ page }) => {
+    const fullMarker = page.locator(
+      '.burnup-estimate-marker[data-kind="full"]',
+    );
+    const recentMarker = page.locator(
+      '.burnup-recent-marker[data-kind="recent"]',
+    );
+    await expect(fullMarker).toHaveCount(1);
+    await expect(recentMarker).toHaveCount(1);
+    // Verify they have different data-kind attributes
+    const fullKind = await fullMarker.getAttribute("data-kind");
+    const recentKind = await recentMarker.getAttribute("data-kind");
+    expect(fullKind).toBe("full");
+    expect(recentKind).toBe("recent");
+    expect(fullKind).not.toBe(recentKind);
+  },
+);
+
+Then(
+  "the recent extrapolation marker should be clamped to the limit of {int} hours",
+  async ({ page }, limit: number) => {
+    const marker = page.locator(".burnup-recent-marker");
+    await expect(marker).toHaveCount(1);
+    const hours = Number(await marker.getAttribute("data-hours"));
+    expect(hours).toBeLessThanOrEqual(limit);
+  },
+);
+
+Then(
+  "the recent extrapolation value should be lower than the full-year estimation value",
+  async ({ page }) => {
+    const fullMarker = page.locator(
+      '.burnup-estimate-marker[data-kind="full"]',
+    );
+    const recentMarker = page.locator(".burnup-recent-marker");
+    await expect(fullMarker).toHaveCount(1);
+    await expect(recentMarker).toHaveCount(1);
+    const fullHours = Number(await fullMarker.getAttribute("data-expected"));
+    const recentHours = Number(
+      await recentMarker.getAttribute("data-expected"),
+    );
+    expect(recentHours).toBeLessThan(fullHours);
+  },
+);
+
+Then(
+  "the recent extrapolation value should be higher than the full-year estimation value",
+  async ({ page }) => {
+    const fullMarker = page.locator(
+      '.burnup-estimate-marker[data-kind="full"]',
+    );
+    const recentMarker = page.locator(".burnup-recent-marker");
+    await expect(fullMarker).toHaveCount(1);
+    await expect(recentMarker).toHaveCount(1);
+    const fullHours = Number(await fullMarker.getAttribute("data-expected"));
+    const recentHours = Number(
+      await recentMarker.getAttribute("data-expected"),
+    );
+    expect(recentHours).toBeGreaterThan(fullHours);
+  },
+);
+
+Then(
+  "the recent extrapolation value should be based only on the recent absence window",
+  async ({ page }) => {
+    // The recent extrapolation should not include the 100h from September
+    // in its rate calculation. With 2h in the recent window, the expected
+    // should be modest (not inflated by the 100h).
+    const marker = page.locator(".burnup-recent-marker");
+    await expect(marker).toHaveCount(1);
+    const expected = Number(await marker.getAttribute("data-expected"));
+    // Should be significantly less than 100h + recent extrapolation
+    expect(expected).toBeLessThan(150);
+  },
+);
+
+When(
+  "I remove the absence entry on {string}",
+  async ({ page }, date: string) => {
+    // Find the row with the specific date and click its delete button
+    const row = page.locator(`#log-list .log-row[data-date="${date}"]`);
+    await row.locator('[data-a="del"]').click();
+  },
+);
+
+// ---------- Burn-up legend toggle steps ----------
+
+Then("the burn-up legend should not be visible", async ({ page }) => {
+  await expect(page.locator(".burnup-legend")).toHaveCount(0);
+});
+
+Then(
+  "the burn-up legend should show {int} chips",
+  async ({ page }, count: number) => {
+    await expect(page.locator(".burnup-legend .burnup-chip")).toHaveCount(
+      count,
+    );
+  },
+);
+
+When(
+  "I toggle off the {string} prediction chip",
+  async ({ page }, kind: string) => {
+    await page.locator(`.burnup-chip[data-kind="${kind}"]`).click();
+  },
+);
+
+When(
+  "I toggle on the {string} prediction chip",
+  async ({ page }, kind: string) => {
+    await page.locator(`.burnup-chip[data-kind="${kind}"]`).click();
+  },
+);
+
+Then("the full-year estimation marker should be hidden", async ({ page }) => {
+  await expect(page.locator(".burnup-estimate-marker")).toBeHidden();
+});
+
+Then(
+  "the {string} prediction chip should be marked as off",
+  async ({ page }, kind: string) => {
+    const chip = page.locator(`.burnup-chip[data-kind="${kind}"]`);
+    await expect(chip).toHaveClass(/off/);
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+  },
+);
 
 When("I reload the page", async ({ page }) => {
   await page.reload();

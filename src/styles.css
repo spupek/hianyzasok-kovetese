@@ -134,6 +134,75 @@ svg.burnup-overlay {
   overflow: visible;
   pointer-events: none;
 }
+/* Markers must receive hover events for the tooltip, even though the
+   overlay itself is pointer-transparent. */
+.burnup-marker,
+.burnup-estimate-marker,
+.burnup-recent-marker {
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* Custom HTML tooltip for burn-up chart markers */
+.burnup-tooltip {
+  position: absolute;
+  z-index: 10;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 5px 9px;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.burnup-tooltip[hidden] {
+  display: none;
+}
+/* Legend chips: toggle the two prediction overlays on the burn-up chart */
+.burnup-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.burnup-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.burnup-chip:hover {
+  background: #f1f5f9;
+}
+.burnup-chip.off {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.burnup-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+.burnup-swatch.swatch-diamond {
+  background: #f59e0b;
+  transform: rotate(45deg);
+}
+.burnup-swatch.swatch-triangle {
+  width: 0;
+  height: 0;
+  background: none;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 10px solid #7c3aed;
+}
 .kpis {
   display: flex;
   flex-wrap: wrap;

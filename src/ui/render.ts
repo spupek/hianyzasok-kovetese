@@ -12,9 +12,11 @@ import {
 } from "../domain/logic.js";
 import {
   burnupGradientColor,
+  burnupTooltipText,
   computeBurnupPoints,
   computeBurnupEstimate,
 } from "../domain/burnup.js";
+import { predictRecent } from "../domain/prediction.js";
 import type {
   AppState,
   Calendar,
@@ -517,6 +519,7 @@ export function renderBurnupChart(
 
   // Remove any previous burn-up overlay before re-rendering.
   box.querySelectorAll(".burnup-overlay").forEach((el) => el.remove());
+  box.querySelectorAll(".burnup-legend").forEach((el) => el.remove());
 
   if (activeTab !== "log" || !logs.length) return;
 
@@ -611,12 +614,19 @@ export function renderBurnupChart(
         "data-iso": p.iso,
         "data-hours": p.clamped,
         "data-cumulative": p.cumulative,
+        "data-tooltip": burnupTooltipText(p.iso, p.cumulative, p.ratio),
       }),
     );
   });
 
   // Estimation point and dotted line from last point to estimation.
+  // Wrapped in a <g> so the legend chip can toggle its visibility.
   const estimate = computeBurnupEstimate(cal, pred);
+  const fullGroup = svgEl("g", {
+    class: "burnup-estimate-group",
+    "data-kind": "full",
+  });
+  svg.appendChild(fullGroup);
   if (estimate) {
     const lastPoint = points[points.length - 1]!;
     const lastPx = dateX(lastPoint.utc);
@@ -625,7 +635,7 @@ export function renderBurnupChart(
     const estPy = hourY(estimate.clamped);
 
     // Dotted line from last point to estimation
-    svg.appendChild(
+    fullGroup.appendChild(
       svgEl("line", {
         x1: lastPx.toFixed(2),
         y1: lastPy.toFixed(2),
@@ -640,22 +650,29 @@ export function renderBurnupChart(
 
     // Estimation marker (diamond shape)
     const markerSize = 4;
-    svg.appendChild(
+    fullGroup.appendChild(
       svgEl("path", {
         d: `M ${estPx} ${estPy - markerSize} L ${estPx + markerSize} ${estPy} L ${estPx} ${estPy + markerSize} L ${estPx - markerSize} ${estPy} Z`,
         fill: color,
         stroke: "#fff",
         "stroke-width": "1",
         class: "burnup-estimate-marker",
+        "data-kind": "full",
         "data-iso": estimate.iso,
         "data-hours": estimate.clamped,
+        "data-expected": estimate.hours,
+        "data-tooltip": burnupTooltipText(
+          estimate.iso,
+          estimate.hours,
+          estimate.ratio,
+        ),
       }),
     );
 
     // Estimation label
     const labelX = estPx > X1 - 80 ? estPx - 4 : estPx + 4;
     const labelAnchor = estPx > X1 - 80 ? "end" : "start";
-    svg.appendChild(
+    fullGroup.appendChild(
       svgEl(
         "text",
         {
@@ -672,7 +689,176 @@ export function renderBurnupChart(
     );
   }
 
+  // Recent-only extrapolation overlay (last 25 active days window).
+  // Wrapped in a <g> so the legend chip can toggle its visibility.
+  const recentPred = predictRecent(cal, logs);
+  const recent = computeBurnupEstimate(cal, recentPred, "recent");
+  const recentGroup = svgEl("g", {
+    class: "burnup-recent-group",
+    "data-kind": "recent",
+  });
+  svg.appendChild(recentGroup);
+  if (recent) {
+    const lastPoint = points[points.length - 1]!;
+    const lastPx = dateX(lastPoint.utc);
+    const lastPy = hourY(lastPoint.clamped);
+    const recPx = dateX(recent.utc);
+    const recPy = hourY(recent.clamped);
+
+    // Dotted line from last logged point to recent estimation
+    recentGroup.appendChild(
+      svgEl("line", {
+        x1: lastPx.toFixed(2),
+        y1: lastPy.toFixed(2),
+        x2: recPx.toFixed(2),
+        y2: recPy.toFixed(2),
+        stroke: "#7c3aed",
+        "stroke-width": "2",
+        "stroke-dasharray": "4,4",
+        class: "burnup-recent-line",
+      }),
+    );
+
+    // Recent marker (triangle shape – visually distinct from the diamond)
+    const triSize = 5;
+    recentGroup.appendChild(
+      svgEl("path", {
+        d: `M ${recPx} ${recPy - triSize} L ${recPx + triSize} ${recPy + triSize} L ${recPx - triSize} ${recPy + triSize} Z`,
+        fill: "#7c3aed",
+        stroke: "#fff",
+        "stroke-width": "1",
+        class: "burnup-recent-marker",
+        "data-kind": "recent",
+        "data-iso": recent.iso,
+        "data-hours": recent.clamped,
+        "data-expected": recent.hours,
+        "data-tooltip": burnupTooltipText(
+          recent.iso,
+          recent.hours,
+          recent.ratio,
+        ),
+      }),
+    );
+
+    // Recent label
+    const recLabelX = recPx > X1 - 80 ? recPx - 4 : recPx + 4;
+    const recLabelAnchor = recPx > X1 - 80 ? "end" : "start";
+    recentGroup.appendChild(
+      svgEl(
+        "text",
+        {
+          x: recLabelX.toFixed(2),
+          y: (recPy + 14).toFixed(2),
+          "font-size": "10",
+          "font-weight": "600",
+          "text-anchor": recLabelAnchor,
+          fill: "#7c3aed",
+          class: "burnup-recent-label",
+        },
+        t("burnup.recent", { hours: recent.hours }),
+      ),
+    );
+  }
+
   box.appendChild(svg);
+  attachBurnupTooltip(svg, box);
+  attachBurnupLegend(box, svg, {
+    full: !!estimate,
+    recent: !!recent,
+  });
+}
+
+/**
+ * Render the burn-up legend as clickable chips below the gauge.
+ * Each chip toggles the visibility of one prediction overlay (full-year
+ * estimate / recent extrapolation). Visibility is intentionally NOT
+ * persisted – it resets on every full re-render.
+ */
+function attachBurnupLegend(
+  box: HTMLElement,
+  svg: SVGElement,
+  kinds: { full: boolean; recent: boolean },
+): void {
+  const legend = document.createElement("div");
+  legend.className = "burnup-legend";
+
+  const addChip = (
+    kind: "full" | "recent",
+    label: string,
+    swatchClass: string,
+    groupClass: string,
+  ) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "burnup-chip";
+    chip.setAttribute("data-kind", kind);
+    chip.setAttribute("aria-pressed", "true");
+    const swatch = document.createElement("span");
+    swatch.className = `burnup-swatch ${swatchClass}`;
+    chip.appendChild(swatch);
+    chip.appendChild(document.createTextNode(label));
+    chip.onclick = () => {
+      const group = svg.querySelector(`.${groupClass}`);
+      if (!group) return;
+      const off = chip.classList.toggle("off");
+      chip.setAttribute("aria-pressed", off ? "false" : "true");
+      (group as SVGElement).style.display = off ? "none" : "";
+    };
+    legend.appendChild(chip);
+  };
+
+  if (kinds.full) {
+    addChip(
+      "full",
+      t("burnup.legendFull"),
+      "swatch-diamond",
+      "burnup-estimate-group",
+    );
+  }
+  if (kinds.recent) {
+    addChip(
+      "recent",
+      t("burnup.legendRecent"),
+      "swatch-triangle",
+      "burnup-recent-group",
+    );
+  }
+  if (legend.childNodes.length) box.appendChild(legend);
+}
+
+/**
+ * Attach a custom HTML tooltip to the burn-up chart.
+ * Markers carry a pre-computed `data-tooltip` attribute; hovering shows it
+ * in a floating div positioned near the cursor.
+ */
+function attachBurnupTooltip(svg: SVGElement, box: HTMLElement): void {
+  const tip = document.createElement("div");
+  tip.className = "burnup-tooltip";
+  tip.hidden = true;
+  box.appendChild(tip);
+
+  const show = (e: Event) => {
+    const target = e.target as Element;
+    const text = target.getAttribute?.("data-tooltip");
+    if (!text) return;
+    tip.textContent = text;
+    tip.hidden = false;
+    move(e);
+  };
+  const move = (e: Event) => {
+    if (tip.hidden) return;
+    const rect = box.getBoundingClientRect();
+    const me = e as MouseEvent;
+    tip.style.left = `${me.clientX - rect.left + 12}px`;
+    tip.style.top = `${me.clientY - rect.top + 12}px`;
+  };
+  const hide = () => {
+    tip.hidden = true;
+  };
+
+  svg.addEventListener("mouseover", show);
+  svg.addEventListener("mousemove", move);
+  svg.addEventListener("mouseout", hide);
 }
 
 /** Render header subtitle, KPI strip and alert messages. */
@@ -779,6 +965,7 @@ export function renderLogs(
 
       const row = document.createElement("div");
       row.className = "log-row";
+      row.setAttribute("data-date", item.date);
       row.innerHTML = `
         <div><strong>${fmtHu(item.date)}</strong>${note}</div>
         <div class="row-acts">

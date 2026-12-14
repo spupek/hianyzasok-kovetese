@@ -105,6 +105,10 @@ export const HU = {
 
   // ---- Burn-up chart ----
   "burnup.estimate": "~{hours} óra",
+  "burnup.recent": "~{hours} óra ( közeli ütem)",
+  "burnup.tooltip": "{date}: {hours} óra ({pct}% a limitből)",
+  "burnup.legendFull": "Becslés: teljes eddig tanév alapján",
+  "burnup.legendRecent": "Becslés: utolsó 25 tanítási nap alapján",
 
   // ---- Status / KPI strip (domain/logic.ts) ----
   "status.headerSub":
