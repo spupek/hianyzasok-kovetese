@@ -1,7 +1,8 @@
 // Business logic: burn-up chart data (cumulative absence hours per logged day).
 // Pure functions – no DOM, no global state.
 import { LIMIT } from "../constants.js";
-import { parseISO } from "../utils/date.js";
+import { t } from "../i18n/index.js";
+import { fmtHu, parseISO } from "../utils/date.js";
 import type { Calendar, LogItem, Prediction } from "./types.js";
 
 export interface BurnupPoint {
@@ -85,6 +86,28 @@ export function computeBurnupEstimate(
     ratio: clamped / LIMIT,
     kind,
   };
+}
+
+/**
+ * Build the tooltip text for a burn-up marker: date, accumulated hours
+ * and the percentage of the LIMIT. Pure function – returns a string only.
+ */
+export function burnupTooltipText(
+  iso: string,
+  hours: number,
+  ratio: number,
+): string {
+  const pct = Math.round(ratio * 100);
+  return t("burnup.tooltip", {
+    date: fmtHu(iso),
+    hours: formatHours(hours),
+    pct,
+  });
+}
+
+/** Format hours without trailing ".0" for whole numbers. */
+function formatHours(h: number): string {
+  return Number.isInteger(h) ? String(h) : String(Math.round(h * 10) / 10);
 }
 
 /**

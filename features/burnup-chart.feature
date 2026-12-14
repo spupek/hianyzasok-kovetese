@@ -85,6 +85,32 @@ Feature: Burn-up chart for cumulative absence hours
     And I add 15 hours of absence on "2026-09-20"
     Then the burn-up chart estimation marker should have data attributes
 
+  # ---- Tooltips ----
+  # Every marker (circle, diamond, triangle) carries a pre-computed
+  # data-tooltip attribute with the date, accumulated hours and the
+  # percentage of the limit. Hovering shows a custom HTML tooltip.
+
+  Scenario: Burn-up chart markers carry tooltip data
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    Then the first marker tooltip should contain "2026.09.15"
+    And the first marker tooltip should contain "10"
+    And the first marker tooltip should contain "%"
+
+  Scenario: Burn-up chart estimation markers carry tooltip data
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    And I add 15 hours of absence on "2026-09-20"
+    Then the estimation marker tooltip should contain "%"
+
+  Scenario: Hovering a marker shows the custom tooltip
+    When I open the "log" tab
+    And I add 10 hours of absence on "2026-09-15"
+    Then the burn-up tooltip should be hidden
+    When I hover the first burn-up marker
+    Then the burn-up tooltip should be visible
+    And the burn-up tooltip should contain "2026.09.15"
+
   # ---- Extension: recent-only extrapolation ----
   # A second estimation overlay based ONLY on the recent absence window
   # (last 25 active days). It shows how the current (possibly accelerating)

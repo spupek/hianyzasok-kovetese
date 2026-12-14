@@ -12,6 +12,7 @@ import {
 } from "../domain/logic.js";
 import {
   burnupGradientColor,
+  burnupTooltipText,
   computeBurnupPoints,
   computeBurnupEstimate,
 } from "../domain/burnup.js";
@@ -612,6 +613,7 @@ export function renderBurnupChart(
         "data-iso": p.iso,
         "data-hours": p.clamped,
         "data-cumulative": p.cumulative,
+        "data-tooltip": burnupTooltipText(p.iso, p.cumulative, p.ratio),
       }),
     );
   });
@@ -652,6 +654,11 @@ export function renderBurnupChart(
         "data-iso": estimate.iso,
         "data-hours": estimate.clamped,
         "data-expected": estimate.hours,
+        "data-tooltip": burnupTooltipText(
+          estimate.iso,
+          estimate.hours,
+          estimate.ratio,
+        ),
       }),
     );
 
@@ -712,6 +719,11 @@ export function renderBurnupChart(
         "data-iso": recent.iso,
         "data-hours": recent.clamped,
         "data-expected": recent.hours,
+        "data-tooltip": burnupTooltipText(
+          recent.iso,
+          recent.hours,
+          recent.ratio,
+        ),
       }),
     );
 
@@ -736,6 +748,42 @@ export function renderBurnupChart(
   }
 
   box.appendChild(svg);
+  attachBurnupTooltip(svg, box);
+}
+
+/**
+ * Attach a custom HTML tooltip to the burn-up chart.
+ * Markers carry a pre-computed `data-tooltip` attribute; hovering shows it
+ * in a floating div positioned near the cursor.
+ */
+function attachBurnupTooltip(svg: SVGElement, box: HTMLElement): void {
+  const tip = document.createElement("div");
+  tip.className = "burnup-tooltip";
+  tip.hidden = true;
+  box.appendChild(tip);
+
+  const show = (e: Event) => {
+    const target = e.target as Element;
+    const text = target.getAttribute?.("data-tooltip");
+    if (!text) return;
+    tip.textContent = text;
+    tip.hidden = false;
+    move(e);
+  };
+  const move = (e: Event) => {
+    if (tip.hidden) return;
+    const rect = box.getBoundingClientRect();
+    const me = e as MouseEvent;
+    tip.style.left = `${me.clientX - rect.left + 12}px`;
+    tip.style.top = `${me.clientY - rect.top + 12}px`;
+  };
+  const hide = () => {
+    tip.hidden = true;
+  };
+
+  svg.addEventListener("mouseover", show);
+  svg.addEventListener("mousemove", move);
+  svg.addEventListener("mouseout", hide);
 }
 
 /** Render header subtitle, KPI strip and alert messages. */

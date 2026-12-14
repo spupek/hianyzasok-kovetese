@@ -201,6 +201,44 @@ Then(
   },
 );
 
+// ---------- Burn-up tooltip steps ----------
+
+Then(
+  "the first marker tooltip should contain {string}",
+  async ({ page }, text: string) => {
+    const marker = page.locator(".burnup-marker").first();
+    await expect(marker).toHaveAttribute("data-tooltip", new RegExp(text));
+  },
+);
+
+Then(
+  "the estimation marker tooltip should contain {string}",
+  async ({ page }, text: string) => {
+    const marker = page.locator(".burnup-estimate-marker");
+    await expect(marker).toHaveAttribute("data-tooltip", new RegExp(text));
+  },
+);
+
+Then("the burn-up tooltip should be hidden", async ({ page }) => {
+  const tip = page.locator(".burnup-tooltip");
+  await expect(tip).toBeHidden();
+});
+
+When("I hover the first burn-up marker", async ({ page }) => {
+  await page.locator(".burnup-marker").first().hover({ force: true });
+});
+
+Then("the burn-up tooltip should be visible", async ({ page }) => {
+  await expect(page.locator(".burnup-tooltip")).toBeVisible();
+});
+
+Then(
+  "the burn-up tooltip should contain {string}",
+  async ({ page }, text: string) => {
+    await expect(page.locator(".burnup-tooltip")).toContainText(text);
+  },
+);
+
 Then("the log list should contain one entry", async ({ page }) => {
   await expect(page.locator("#log-list .log-row")).toHaveCount(1);
 });
