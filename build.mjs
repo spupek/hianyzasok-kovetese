@@ -6,7 +6,7 @@
 // footer) and rendered into the HTML asset URLs as a ?v= query string, so
 // browsers always fetch fresh assets after a deploy.
 import { build } from "esbuild";
-import { copyFileSync, readFileSync, writeFileSync } from "fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 const version = pkg.version;
@@ -30,6 +30,11 @@ writeFileSync("dist/index.html", html);
 
 // Copy the stylesheet into dist so the bundle can be served alongside it.
 copyFileSync("src/styles.css", "dist/styles.css");
+
+// Copy the favicon PNGs into dist/favicon so the page can reference them.
+mkdirSync("dist/favicon", { recursive: true });
+copyFileSync("src/favicon/favicon-16.png", "dist/favicon/favicon-16.png");
+copyFileSync("src/favicon/favicon-32.png", "dist/favicon/favicon-32.png");
 
 // Integration tests serve the repo root and load /src/index.html, which
 // references ./bundle.js. Emit the bundle next to the HTML so no manual
