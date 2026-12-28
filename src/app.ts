@@ -7,7 +7,7 @@ import { t, type MessageKey } from "./i18n/index.js";
 import { todayISO } from "./utils/date.js";
 import { byId, clamp, inputById } from "./utils/dom.js";
 import { buildCalendar } from "./domain/calendar.js";
-import { predict } from "./domain/prediction.js";
+import { predict, predictRecent } from "./domain/prediction.js";
 import {
   addLog,
   addVacation,
@@ -70,8 +70,11 @@ function refresh(): void {
   const shownMissed =
     state.activeTab === "summary" ? state.summaryHours : logTotal;
 
-  renderGauge(cal, shownMissed, pred, state.activeTab);
-  renderBurnupChart(cal, state.logs, pred, state.activeTab);
+  // Recent-window prediction is shared by the gauge (missed-hours bar)
+  // and the burn-up chart overlay.
+  const recentPred = predictRecent(cal, state.logs);
+  renderGauge(cal, shownMissed, pred, recentPred, state.activeTab);
+  renderBurnupChart(cal, state.logs, pred, recentPred, state.activeTab);
   renderStatus(cal, shownMissed, pred, state.activeTab);
   renderDateChips(cal, callbacks);
   renderLogs(state, cal, pred, lastDeleted, callbacks);

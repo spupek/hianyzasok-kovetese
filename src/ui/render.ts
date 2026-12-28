@@ -16,7 +16,6 @@ import {
   computeBurnupPoints,
   computeBurnupEstimate,
 } from "../domain/burnup.js";
-import { predictRecent } from "../domain/prediction.js";
 import type {
   AppState,
   Calendar,
@@ -43,6 +42,7 @@ export function renderGauge(
   cal: Calendar,
   missed: number,
   pred: Prediction,
+  recentPred: Prediction,
   activeTab: AppState["activeTab"],
 ): void {
   const box = byId("gauge-container");
@@ -363,6 +363,7 @@ export function renderGauge(
   );
 
   // Várható év végi előrejelzés sraffozása (2. fülön)
+  // Wrapped in a <g> so the burn-up legend chip can toggle its visibility.
   if (
     activeTab === "log" &&
     pred &&
@@ -370,10 +371,11 @@ export function renderGauge(
     pred.expected !== undefined &&
     pred.expected > missed
   ) {
+    const g = svgEl("g", { class: "gauge-estimate-group" });
     const cx = hrX(missed),
       px = hrX(pred.expected);
     if (px > cx) {
-      svg.appendChild(
+      g.appendChild(
         svgEl("rect", {
           x: cx.toFixed(2),
           y: MY,
@@ -382,7 +384,7 @@ export function renderGauge(
           fill: "url(#pHatch)",
         }),
       );
-      svg.appendChild(
+      g.appendChild(
         svgEl("line", {
           x1: px.toFixed(2),
           y1: MY - 6,
@@ -391,10 +393,11 @@ export function renderGauge(
           stroke: warnProj ? "#d97706" : "#475569",
           "stroke-width": "1.8",
           "stroke-dasharray": "3,2",
+          class: "gauge-estimate-line",
         }),
       );
       const anchor = px > X1 - 95 ? "end" : "middle";
-      svg.appendChild(
+      g.appendChild(
         svgEl(
           "text",
           {
@@ -409,6 +412,61 @@ export function renderGauge(
         ),
       );
     }
+    svg.appendChild(g);
+  }
+
+  // Recent-window estimate on the missed-hours bar (last 25 active days).
+  // Violet styling keeps it visually distinct from the full-year estimate;
+  // wrapped in its own <g> so the legend chip can toggle it too.
+  if (
+    activeTab === "log" &&
+    recentPred &&
+    recentPred.hasData &&
+    recentPred.expected !== undefined &&
+    recentPred.expected > missed
+  ) {
+    const g = svgEl("g", { class: "gauge-recent-group", "data-kind": "recent" });
+    const cx = hrX(missed),
+      rx = hrX(recentPred.expected);
+    if (rx > cx) {
+      g.appendChild(
+        svgEl("rect", {
+          x: cx.toFixed(2),
+          y: MY,
+          width: (rx - cx).toFixed(2),
+          height: MH,
+          fill: "rgba(124,58,237,0.15)",
+        }),
+      );
+      g.appendChild(
+        svgEl("line", {
+          x1: rx.toFixed(2),
+          y1: MY - 6,
+          x2: rx.toFixed(2),
+          y2: MY + MH + 6,
+          stroke: "#7c3aed",
+          "stroke-width": "1.8",
+          "stroke-dasharray": "4,4",
+          class: "gauge-recent-line",
+        }),
+      );
+      const anchor = rx > X1 - 120 ? "end" : "middle";
+      g.appendChild(
+        svgEl(
+          "text",
+          {
+            x: (rx > X1 - 120 ? rx - 4 : rx).toFixed(2),
+            y: MY + MH + 54,
+            "font-size": "10",
+            "font-weight": "700",
+            "text-anchor": anchor,
+            fill: "#7c3aed",
+          },
+          t("gauge.expectedEndRecent", { hours: recentPred.expected }),
+        ),
+      );
+    }
+    svg.appendChild(g);
   }
 
   // Aktuális mulasztott órák kitöltése
@@ -512,6 +570,7 @@ export function renderBurnupChart(
   cal: Calendar,
   logs: LogItem[],
   pred: Prediction,
+  recentPred: Prediction,
   activeTab: AppState["activeTab"],
 ): void {
   const box = byId("gauge-container");
@@ -691,7 +750,6 @@ export function renderBurnupChart(
 
   // Recent-only extrapolation overlay (last 25 active days window).
   // Wrapped in a <g> so the legend chip can toggle its visibility.
-  const recentPred = predictRecent(cal, logs);
   const recent = computeBurnupEstimate(cal, recentPred, "recent");
   const recentGroup = svgEl("g", {
     class: "burnup-recent-group",
@@ -771,8 +829,9 @@ export function renderBurnupChart(
 /**
  * Render the burn-up legend as clickable chips below the gauge.
  * Each chip toggles the visibility of one prediction overlay (full-year
- * estimate / recent extrapolation). Visibility is intentionally NOT
- * persisted – it resets on every full re-render.
+ * estimate / recent extrapolation) in BOTH diagrams: the burn-up chart
+ * and the missed-hours bar (second gauge). Visibility is intentionally
+ * NOT persisted – it resets on every full re-render.
  */
 function attachBurnupLegend(
   box: HTMLElement,
@@ -787,6 +846,7 @@ function attachBurnupLegend(
     label: string,
     swatchClass: string,
     groupClass: string,
+    gaugeGroupClass: string,
   ) => {
     const chip = document.createElement("button");
     chip.type = "button";
@@ -798,11 +858,17 @@ function attachBurnupLegend(
     chip.appendChild(swatch);
     chip.appendChild(document.createTextNode(label));
     chip.onclick = () => {
-      const group = svg.querySelector(`.${groupClass}`);
-      if (!group) return;
       const off = chip.classList.toggle("off");
       chip.setAttribute("aria-pressed", off ? "false" : "true");
-      (group as SVGElement).style.display = off ? "none" : "";
+      const display = off ? "none" : "";
+      // Toggle the overlay group in the burn-up chart AND the matching
+      // estimate overlay on the missed-hours bar (gauge SVG).
+      svg.querySelectorAll(`.${groupClass}`).forEach((el) => {
+        (el as SVGElement).style.display = display;
+      });
+      box.querySelectorAll(`.${gaugeGroupClass}`).forEach((el) => {
+        (el as SVGElement).style.display = display;
+      });
     };
     legend.appendChild(chip);
   };
@@ -813,6 +879,7 @@ function attachBurnupLegend(
       t("burnup.legendFull"),
       "swatch-diamond",
       "burnup-estimate-group",
+      "gauge-estimate-group",
     );
   }
   if (kinds.recent) {
@@ -821,6 +888,7 @@ function attachBurnupLegend(
       t("burnup.legendRecent"),
       "swatch-triangle",
       "burnup-recent-group",
+      "gauge-recent-group",
     );
   }
   if (legend.childNodes.length) box.appendChild(legend);
