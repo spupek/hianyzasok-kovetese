@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/spupek/hianyzasok-kovetese/compare/v1.3.0...v1.3.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **ui:** complete recent-estimate feature for missed-hours bar ([faa4904](https://github.com/spupek/hianyzasok-kovetese/commit/faa490405f231a13486dcefe7e3d016de24109c850c602b31d24d5d1926f9cea))
+* **ui:** complete recent-estimate feature for missed-hours bar ([ff01947](https://github.com/spupek/hianyzasok-kovetese/commit/ff0194761e511d7d8e91ff781a0b480b2a1127328d6a16f0d8ea38ceeae081dd))
+
 ## [1.3.0](https://github.com/spupek/hianyzasok-kovetese/compare/v1.2.0...v1.3.0) (2026-12-14)
 
 
