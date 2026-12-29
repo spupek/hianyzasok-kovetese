@@ -397,6 +397,47 @@ Then("the full-year estimation marker should be hidden", async ({ page }) => {
   await expect(page.locator(".burnup-estimate-marker")).toBeHidden();
 });
 
+// ---------- Missed-hours bar (second diagram) steps ----------
+
+Then(
+  "the recent estimate on the missed-hours bar should be visible",
+  async ({ page }) => {
+    // Visible means the group is rendered and not hidden via a legend
+    // toggle. Assert the group (rect + label have a non-zero bounding box;
+    // the vertical marker line alone would count as hidden by Playwright).
+    await expect(page.locator(".gauge-recent-group")).toBeVisible();
+    await expect(page.locator(".gauge-recent-line")).toHaveCount(1);
+  },
+);
+
+Then(
+  "the recent estimate on the missed-hours bar should not be visible",
+  async ({ page }) => {
+    // Hidden means either not rendered at all, or hidden via a legend toggle.
+    await expect(page.locator(".gauge-recent-group")).toBeHidden();
+  },
+);
+
+Then(
+  "the full-year estimate on the missed-hours bar should be hidden",
+  async ({ page }) => {
+    await expect(page.locator(".gauge-estimate-group")).toBeHidden();
+  },
+);
+
+Then(
+  "the recent estimate on the missed-hours bar should use a different color than the full-year estimate",
+  async ({ page }) => {
+    const fullLine = page.locator(".gauge-estimate-line");
+    const recentLine = page.locator(".gauge-recent-line");
+    await expect(fullLine).toHaveCount(1);
+    await expect(recentLine).toHaveCount(1);
+    const fullStroke = await fullLine.getAttribute("stroke");
+    const recentStroke = await recentLine.getAttribute("stroke");
+    expect(recentStroke).not.toBe(fullStroke);
+  },
+);
+
 Then(
   "the {string} prediction chip should be marked as off",
   async ({ page }, kind: string) => {

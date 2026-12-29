@@ -64,6 +64,8 @@ Complete list of existing features in the absence tracking application.
 - Hour scale markers (every 5 and 10 hours)
 - Vacation period markers on the timeline
 - Predicted end-of-year projection shown as hatched area
+- Recent-window estimate (last 25 active days) on the missed-hours bar, visually distinct from the full-year estimate
+- Toggleable legend chips (below the gauge) show/hide both prediction overlays in the burn-up chart and on the missed-hours bar
 
 ## 7. KPI Dashboard
 
@@ -85,6 +87,7 @@ Complete list of existing features in the absence tracking application.
 - End-of-year absence prediction
 - Empirical Bayes statistical model
 - Recent 5-week trend analysis
+- Recent-window extrapolation based only on the last 25 active days (burn-up chart overlay + missed-hours bar marker)
 - Seasonal weighting (winter higher, summer lower)
 - 85% confidence interval (compound Poisson band)
 - Linear projection baseline

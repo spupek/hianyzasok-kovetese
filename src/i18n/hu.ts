@@ -102,6 +102,8 @@ export const HU = {
   "gauge.missedTitle": "MULASZTOTT TANÓRÁK SZÁMA",
   "gauge.missedNow": "Jelenleg: {missed} / {limit} óra ({pct}%)",
   "gauge.expectedEnd": "▲ Várható év vége: ~{hours} óra",
+  "gauge.expectedEndRecent":
+    "▲ Várható év vége (közeli ütem): ~{hours} óra",
 
   // ---- Burn-up chart ----
   "burnup.estimate": "~{hours} óra",
