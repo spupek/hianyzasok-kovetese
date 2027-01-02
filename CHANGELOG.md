@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/spupek/hianyzasok-kovetese/compare/v1.4.0...v1.4.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **ui:** complete language dropdown picker with globe icon ([b068060](https://github.com/spupek/hianyzasok-kovetese/commit/b0680602af51742effaad995266016afc03e25490392c23d8b21f4cb87bef89c))
+* **ui:** complete language dropdown picker with globe icon ([5e9ac7b](https://github.com/spupek/hianyzasok-kovetese/commit/5e9ac7b522e122c4667125ea6f4ef7fc348311f52e30f8e0a25ffe08da18b1af))
+
 ## [1.4.0](https://github.com/spupek/hianyzasok-kovetese/compare/v1.3.1...v1.4.0) (2027-01-02)
 
 
