@@ -18,6 +18,7 @@ export function computeStatus(
   missed: number,
   pred: Prediction,
   activeTab: TabId,
+  recentPred?: Prediction,
 ): {
   headerSub: string;
   kpis: Array<{ label: string; value: string }>;
@@ -85,6 +86,21 @@ export function computeStatus(
   }
 
   if (activeTab === "log" && pred && pred.hasData) {
+    // Recent-pace forecast (last 25 active days) reaching the limit gets its
+    // own alert; when the blended prediction already alerts, its date line is
+    // appended instead of stacking a second alert.
+    const recentHit =
+      !!recentPred &&
+      recentPred.hasData &&
+      recentPred.expected !== undefined &&
+      recentPred.expected >= LIMIT;
+    const recentDateStr =
+      recentHit && recentPred?.estimateDate
+        ? t("status.msgPredRecentDate", {
+            date: fmtDate(recentPred.estimateDate),
+          })
+        : "";
+
     if (pred.expected !== undefined && pred.expected >= LIMIT) {
       const hitStr = pred.hitDate
         ? t("status.msgPredHitDate", { date: fmtDate(pred.hitDate) })
@@ -98,17 +114,28 @@ export function computeStatus(
             expected: pred.expected ?? 0,
             lower: pred.lower85 ?? 0,
             upper: pred.upper85 ?? 0,
-          }) + hitStr,
+          }) + hitStr + recentDateStr,
       });
     } else if (pred.upper85 !== undefined && pred.upper85 >= LIMIT) {
       messages.push({
         cls: "warn",
         icon: "⚡",
-        txt: t("status.msgPredWarn", {
-          expected: pred.expected ?? 0,
-          upper: pred.upper85 ?? 0,
-          limit: LIMIT,
-        }),
+        txt:
+          t("status.msgPredWarn", {
+            expected: pred.expected ?? 0,
+            upper: pred.upper85 ?? 0,
+            limit: LIMIT,
+          }) + recentDateStr,
+      });
+    } else if (recentHit) {
+      messages.push({
+        cls: "danger",
+        icon: "📈",
+        txt:
+          t("status.msgPredRecentHit", {
+            limit: LIMIT,
+            expected: recentPred?.expected ?? 0,
+          }) + recentDateStr,
       });
     }
   }
