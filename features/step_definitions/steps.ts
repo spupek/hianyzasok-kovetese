@@ -1537,7 +1537,8 @@ When(
 When(
   "I select the {string} language",
   async ({ page }, label: string) => {
-    await page.locator("#lang-select").selectOption({ label });
+    await page.locator("#lang-btn").click();
+    await page.locator("#lang-menu .lang-item", { hasText: label }).click();
   },
 );
 
@@ -1551,9 +1552,7 @@ Then(
 Then(
   "the language selector should show {string}",
   async ({ page }, label: string) => {
-    await expect(page.locator("#lang-select option:checked")).toHaveText(
-      label,
-    );
+    await expect(page.locator("#lang-current")).toHaveText(label);
   },
 );
 

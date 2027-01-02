@@ -73,7 +73,14 @@ body {
   gap: 8px;
   align-items: center;
 }
-.lang-select {
+/* Language picker: trigger button + dropdown menu (conventional pattern). */
+.lang-picker {
+  position: relative;
+}
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
@@ -81,8 +88,77 @@ body {
   background: #f8fafc;
   border: 1px solid var(--border);
   border-radius: 7px;
-  padding: 7px 8px;
-  cursor: pointer;
+  padding: 7px 10px;
+}
+.lang-btn:hover {
+  background: #e2e8f0;
+}
+.lang-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+/* Globe icon of the language picker (color is baked into the SVG asset). */
+.lang-globe {
+  flex-shrink: 0;
+}
+.lang-caret {
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+.lang-picker.open .lang-caret {
+  transform: rotate(180deg);
+}
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  /* Anchor to the picker's left edge: the actions row can wrap to the
+     left side of the header on narrow viewports, where a right-anchored
+     menu would overflow off-screen. */
+  left: 0;
+  z-index: 20;
+  min-width: 160px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+}
+.lang-menu[hidden] {
+  display: none;
+}
+.lang-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #334155;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 9px;
+  text-align: left;
+}
+.lang-item:hover {
+  background: #eef2f7;
+}
+.lang-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.lang-item-label {
+  flex: 1;
+}
+.lang-check {
+  color: var(--primary);
+  visibility: hidden;
+}
+.lang-item[aria-checked="true"] .lang-check {
+  visibility: visible;
 }
 
 button {

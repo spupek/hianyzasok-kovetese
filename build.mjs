@@ -36,6 +36,10 @@ mkdirSync("dist/favicon", { recursive: true });
 copyFileSync("src/favicon/favicon-16.png", "dist/favicon/favicon-16.png");
 copyFileSync("src/favicon/favicon-32.png", "dist/favicon/favicon-32.png");
 
+// Copy the UI icon SVGs into dist/icons so the page can reference them.
+mkdirSync("dist/icons", { recursive: true });
+copyFileSync("src/icons/globe.svg", "dist/icons/globe.svg");
+
 // Integration tests serve the repo root and load /src/index.html, which
 // references ./bundle.js. Emit the bundle next to the HTML so no manual
 // copy step is needed.

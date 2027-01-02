@@ -1,6 +1,6 @@
 // Rendering layer: turns domain data into DOM/SVG. No business logic here.
 import { LIMIT } from "../constants.js";
-import { t } from "../i18n/index.js";
+import { LOCALES, t, type Locale } from "../i18n/index.js";
 import { fmtDate, parseISO } from "../utils/date.js";
 import { byId, clamp, inputById, makeButton, svgEl } from "../utils/dom.js";
 import { APP_VERSION, formatVersion } from "../version.js";
@@ -1151,6 +1151,49 @@ export function renderSummaryInputs(summaryHours: number): void {
   const sumSld = inputById("sum-slider");
   if (sumInp) sumInp.value = String(summaryHours);
   if (sumSld) sumSld.value = String(summaryHours);
+}
+
+/**
+ * Render the header language picker: the trigger button label and the
+ * menu items (one per supported locale, check-marked on the active one).
+ */
+export function renderLangMenu(
+  active: Locale,
+  onPick: (locale: Locale) => void,
+): void {
+  const menu = byId("lang-menu");
+  const btn = byId("lang-btn");
+  if (!menu || !btn) return;
+
+  const current = LOCALES.find((l) => l.id === active);
+  const label = byId("lang-current");
+  if (current && label) label.textContent = current.label;
+
+  menu.innerHTML = "";
+  for (const loc of LOCALES) {
+    const li = document.createElement("li");
+    li.setAttribute("role", "none");
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "lang-item";
+    item.setAttribute("role", "menuitemradio");
+    item.setAttribute("aria-checked", String(loc.id === active));
+    item.dataset.locale = loc.id;
+
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "lang-item-label";
+    nameSpan.textContent = loc.label;
+
+    const check = document.createElement("span");
+    check.className = "lang-check";
+    check.setAttribute("aria-hidden", "true");
+    check.textContent = "✓";
+
+    item.append(nameSpan, check);
+    item.onclick = () => onPick(loc.id);
+    li.appendChild(item);
+    menu.appendChild(li);
+  }
 }
 
 /** Render the build version in the footer (deployment validation aid). */

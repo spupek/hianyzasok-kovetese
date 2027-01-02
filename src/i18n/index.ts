@@ -13,7 +13,7 @@ const dictionaries: Record<Locale, Record<MessageKey, string>> = {
   en: EN,
 };
 
-/** Supported locales in selector order, with their native display names. */
+/** Supported locales in menu order, with their native display name. */
 export const LOCALES: { id: Locale; label: string }[] = [
   { id: "hu", label: "Magyar" },
   { id: "en", label: "English" },

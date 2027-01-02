@@ -28,10 +28,47 @@
           </div>
         </div>
         <div class="actions no-print">
-          <select id="lang-select" class="lang-select" aria-label="Language">
-            <option value="hu">Magyar</option>
-            <option value="en">English</option>
-          </select>
+          <div class="lang-picker" id="lang-picker">
+            <button
+              type="button"
+              class="lang-btn"
+              id="lang-btn"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-label="Language"
+            >
+              <img
+                class="lang-globe"
+                src="./icons/globe.svg?v={{VERSION}}"
+                alt=""
+                aria-hidden="true"
+              />
+              <span class="lang-current" id="lang-current">Magyar</span>
+              <svg
+                class="lang-caret"
+                viewBox="0 0 12 12"
+                width="10"
+                height="10"
+                aria-hidden="true"
+              >
+                <path
+                  d="M2 4.5 6 8.5 10 4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <ul
+              class="lang-menu"
+              id="lang-menu"
+              role="menu"
+              aria-label="Language"
+              hidden
+            ></ul>
+          </div>
           <button class="btn-sec" id="btn-export" data-i18n="btn.export">
             Export
           </button>
