@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check": "npm run typecheck && npm run build && npm test",
     "bddgen": "bddgen",
     "pretest:integration": "npm run build",
     "test:integration": "bddgen && playwright test",
