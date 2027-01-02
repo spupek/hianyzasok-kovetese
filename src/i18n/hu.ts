@@ -132,4 +132,8 @@ export const HU = {
   "status.msgPredHitDate": " Becsült elérés dátuma: <strong>{date}</strong>.",
   "status.msgPredWarn":
     "<strong>Előrejelzési elővigyázatosság:</strong> A várható év végi érték <strong>~{expected} óra</strong>, de a felső kockázati sáv (<strong>{upper} óra</strong>) eléri a {limit} órát egy hosszabb betegséghullám esetén.",
+  "status.msgPredRecentHit":
+    "<strong>Előrejelzési riasztás ({limit}+ óra – közeli ütem):</strong> Az utolsó 25 tanítási nap hiányzási üteme alapján a tanév végéig várhatóan <strong>~{expected} mulasztott óra</strong> gyűlik össze, így a {limit} órás limit elérhető!",
+  "status.msgPredRecentDate":
+    " A közeli ütem szerint a limit várható elérésének dátuma: <strong>{date}</strong>.",
 } as const;

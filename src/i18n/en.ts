@@ -131,4 +131,8 @@ export const EN = {
   "status.msgPredHitDate": " Estimated reach date: <strong>{date}</strong>.",
   "status.msgPredWarn":
     "<strong>Prediction heads-up:</strong> the expected end-of-year value is <strong>~{expected} hours</strong>, but the upper risk band (<strong>{upper} hours</strong>) reaches {limit} hours during a longer illness wave.",
+  "status.msgPredRecentHit":
+    "<strong>Prediction alert ({limit}+ hours – recent pace):</strong> at the absence pace of the last 25 school days, <strong>~{expected} missed hours</strong> are expected by the end of the school year, so the {limit}-hour limit may be reached!",
+  "status.msgPredRecentDate":
+    " Recent-pace estimated date of reaching the limit: <strong>{date}</strong>.",
 } as const;

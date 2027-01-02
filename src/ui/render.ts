@@ -934,6 +934,7 @@ export function renderStatus(
   cal: Calendar,
   missed: number,
   pred: Prediction,
+  recentPred: Prediction | undefined,
   activeTab: AppState["activeTab"],
 ): void {
   const { headerSub, kpis, messages } = computeStatus(
@@ -941,6 +942,7 @@ export function renderStatus(
     missed,
     pred,
     activeTab,
+    recentPred,
   );
 
   const headerSubEl = byId("header-sub");

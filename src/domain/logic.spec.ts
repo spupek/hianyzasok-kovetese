@@ -130,6 +130,147 @@ describe("computeStatus", () => {
     expect(warnMsg!.txt).toContain("Előrejelzési elővigyázatosság");
   });
 
+  it("shows a recent-pace alert when only the recent prediction reaches the limit", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 200,
+      upper85: 230,
+      lower85: 170,
+    };
+    const recentPred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 260,
+      estimateDate: "2027-04-30",
+    };
+    const result = computeStatus(cal, 100, pred, "log", recentPred);
+
+    const predMsgs = result.messages.filter(
+      (m) => m.icon === "📈" || m.icon === "⚡",
+    );
+    expect(predMsgs).toHaveLength(1);
+    expect(predMsgs[0]!.cls).toBe("danger");
+    expect(predMsgs[0]!.icon).toBe("📈");
+    expect(predMsgs[0]!.txt).toContain("közeli ütem");
+    expect(predMsgs[0]!.txt).toContain("260");
+    expect(predMsgs[0]!.txt).toContain("2027.04.30.");
+  });
+
+  it("appends the recent-pace date to the full prediction alert instead of stacking", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 260,
+      upper85: 280,
+      lower85: 240,
+      hitDate: "2027-05-15",
+    };
+    const recentPred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 270,
+      estimateDate: "2027-04-30",
+    };
+    const result = computeStatus(cal, 100, pred, "log", recentPred);
+
+    const predMsgs = result.messages.filter((m) => m.icon === "📈");
+    expect(predMsgs).toHaveLength(1);
+    expect(predMsgs[0]!.txt).toContain("Előrejelzési riasztás");
+    expect(predMsgs[0]!.txt).toContain("2027.05.15.");
+    expect(predMsgs[0]!.txt).toContain("2027.04.30.");
+  });
+
+  it("appends the recent-pace date to the upper-band warning when it also reaches the limit", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 200,
+      upper85: 255,
+      lower85: 150,
+    };
+    const recentPred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 260,
+      estimateDate: "2027-04-30",
+    };
+    const result = computeStatus(cal, 100, pred, "log", recentPred);
+
+    const warnMsg = result.messages.find((m) => m.icon === "⚡");
+    expect(warnMsg).toBeDefined();
+    expect(warnMsg!.txt).toContain("Előrejelzési elővigyázatosság");
+    expect(warnMsg!.txt).toContain("2027.04.30.");
+    expect(result.messages.filter((m) => m.icon === "📈")).toHaveLength(0);
+  });
+
+  it("does not show a recent-pace alert when it stays below the limit", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 200,
+      upper85: 230,
+      lower85: 170,
+    };
+    const recentPred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 240,
+      estimateDate: null,
+    };
+    const result = computeStatus(cal, 100, pred, "log", recentPred);
+
+    const predMsg = result.messages.find(
+      (m) => m.icon === "📈" || m.icon === "⚡",
+    );
+    expect(predMsg).toBeUndefined();
+  });
+
+  it("does not show a recent-pace alert when the recent window has no data", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 200,
+      upper85: 230,
+      lower85: 170,
+    };
+    const recentPred: Prediction = { hasData: false, totalLogged: 100 };
+    const result = computeStatus(cal, 100, pred, "log", recentPred);
+
+    const predMsg = result.messages.find(
+      (m) => m.icon === "📈" || m.icon === "⚡",
+    );
+    expect(predMsg).toBeUndefined();
+  });
+
+  it("does not show recent-pace alerts in summary tab", () => {
+    const cal = createMockCalendar();
+    const pred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 200,
+      upper85: 230,
+      lower85: 170,
+    };
+    const recentPred: Prediction = {
+      hasData: true,
+      totalLogged: 100,
+      expected: 260,
+      estimateDate: "2027-04-30",
+    };
+    const result = computeStatus(cal, 100, pred, "summary", recentPred);
+
+    const predMsg = result.messages.find(
+      (m) => m.icon === "📈" || m.icon === "⚡",
+    );
+    expect(predMsg).toBeUndefined();
+  });
+
   it("does not show prediction messages in summary tab", () => {
     const cal = createMockCalendar();
     const pred: Prediction = {

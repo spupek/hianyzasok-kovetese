@@ -122,6 +122,10 @@ Complete list of existing features in the absence tracking application.
   - Ahead of schedule (missed hours > time-proportional)
   - On track (within time-proportional margin)
   - Prediction warnings (expected to exceed limit)
+  - Recent-pace prediction alert: the last-25-school-days forecast reaching the
+    limit gets its own danger alert (with estimated reach date); when the blended
+    prediction already alerts, the recent-pace date is appended to that message
+    instead of stacking a second alert
 
 ## 13. Internationalization (i18n)
 

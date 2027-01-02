@@ -85,7 +85,7 @@ function refresh(): void {
   const recentPred = predictRecent(cal, state.logs);
   renderGauge(cal, shownMissed, pred, recentPred, state.activeTab);
   renderBurnupChart(cal, state.logs, pred, recentPred, state.activeTab);
-  renderStatus(cal, shownMissed, pred, state.activeTab);
+  renderStatus(cal, shownMissed, pred, recentPred, state.activeTab);
   renderDateChips(cal, callbacks);
   renderLogs(state, cal, pred, lastDeleted, callbacks);
   renderVacations(state, callbacks);
