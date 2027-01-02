@@ -1,6 +1,8 @@
 // Constants extracted from app.ts
 
 export const STORAGE_KEY = "hianyzas_koveto_interactive_v1";
+/** Separate key for the UI language; deliberately outside AppState/export. */
+export const LOCALE_STORAGE_KEY = "hianyzas_koveto_lang";
 export const DAY_MS = 86400000;
 export const LIMIT = 250;
 
@@ -20,6 +22,24 @@ export const MONTHS_HU = [
 ];
 
 export const DAYS_HU = ["V", "H", "K", "Sze", "Cs", "P", "Szo"];
+
+export const MONTHS_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+// Index 0 = Sunday, same order as Date#getUTCDay().
+export const DAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // Légúti megbetegedések tanéven belüli szezonális súlyai (átlag ≈ 1.0)
 export const SEASON_W: Record<number, number> = {

@@ -1531,3 +1531,37 @@ When(
     }
   },
 );
+
+// ---- Language selector ----
+
+When(
+  "I select the {string} language",
+  async ({ page }, label: string) => {
+    await page.locator("#lang-select").selectOption({ label });
+  },
+);
+
+Then(
+  "the header title should be {string}",
+  async ({ page }, expectedTitle: string) => {
+    await expect(page.locator("header h1")).toHaveText(expectedTitle);
+  },
+);
+
+Then(
+  "the language selector should show {string}",
+  async ({ page }, label: string) => {
+    await expect(page.locator("#lang-select option:checked")).toHaveText(
+      label,
+    );
+  },
+);
+
+Then(
+  "the export file should not contain any language setting",
+  async ({ page }) => {
+    const json = readExportJson(page);
+    expect(Object.keys(json)).not.toContain("lang");
+    expect(Object.keys(json).some((k) => /lang|locale/i.test(k))).toBe(false);
+  },
+);

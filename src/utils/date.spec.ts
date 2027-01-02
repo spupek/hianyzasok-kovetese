@@ -2,12 +2,13 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   parseISO,
   toISO,
-  fmtHu,
+  fmtDate,
   todayISO,
   daysBetweenInclusive,
-  monthNameHu,
+  monthName,
   isWeekend,
 } from "./date.js";
+import { setLocale } from "../i18n/index.js";
 
 describe("parseISO", () => {
   it("parses a valid ISO date to a UTC timestamp", () => {
@@ -39,27 +40,40 @@ describe("toISO", () => {
   });
 });
 
-describe("fmtHu", () => {
+describe("fmtDate", () => {
   it("formats a full Hungarian date string", () => {
     // 2026-09-01 is a Tuesday (K)
-    expect(fmtHu("2026-09-01")).toBe("2026.09.01. (K)");
+    expect(fmtDate("2026-09-01")).toBe("2026.09.01. (K)");
   });
 
   it("formats a short-year date string when shortYear is true", () => {
-    expect(fmtHu("2026-09-01", true)).toBe("09.01. (K)");
+    expect(fmtDate("2026-09-01", true)).toBe("09.01. (K)");
   });
 
   it("returns the input unchanged for invalid dates", () => {
-    expect(fmtHu("invalid")).toBe("invalid");
+    expect(fmtDate("invalid")).toBe("invalid");
   });
 
   it("uses the correct day-of-week abbreviation", () => {
     // 2026-12-12 is a Saturday (Szo)
-    expect(fmtHu("2026-12-12")).toBe("2026.12.12. (Szo)");
+    expect(fmtDate("2026-12-12")).toBe("2026.12.12. (Szo)");
   });
 
   it("handles leap year dates", () => {
-    expect(fmtHu("2028-02-29")).toBe("2028.02.29. (K)");
+    expect(fmtDate("2028-02-29")).toBe("2028.02.29. (K)");
+  });
+
+  describe("with English locale", () => {
+    afterEach(() => setLocale("hu"));
+
+    it("uses English day-of-week abbreviations", () => {
+      setLocale("en");
+      // 2026-09-01 is a Tuesday
+      expect(fmtDate("2026-09-01")).toBe("2026.09.01. (Tue)");
+      expect(fmtDate("2026-09-01", true)).toBe("09.01. (Tue)");
+      // 2026-12-12 is a Saturday
+      expect(fmtDate("2026-12-12")).toBe("2026.12.12. (Sat)");
+    });
   });
 });
 
@@ -107,11 +121,11 @@ describe("daysBetweenInclusive", () => {
   });
 });
 
-describe("monthNameHu", () => {
+describe("monthName", () => {
   it("returns the Hungarian month name for a UTC timestamp", () => {
-    expect(monthNameHu(Date.UTC(2026, 0, 15))).toBe("Január");
-    expect(monthNameHu(Date.UTC(2026, 8, 1))).toBe("Szeptember");
-    expect(monthNameHu(Date.UTC(2026, 11, 25))).toBe("December");
+    expect(monthName(Date.UTC(2026, 0, 15))).toBe("Január");
+    expect(monthName(Date.UTC(2026, 8, 1))).toBe("Szeptember");
+    expect(monthName(Date.UTC(2026, 11, 25))).toBe("December");
   });
 
   it("returns the correct name for every month", () => {
@@ -130,7 +144,18 @@ describe("monthNameHu", () => {
       "December",
     ];
     for (let m = 0; m < 12; m++) {
-      expect(monthNameHu(Date.UTC(2026, m, 1))).toBe(expected[m]);
+      expect(monthName(Date.UTC(2026, m, 1))).toBe(expected[m]);
+    }
+  });
+
+  it("returns English month names when the English locale is active", () => {
+    setLocale("en");
+    try {
+      expect(monthName(Date.UTC(2026, 0, 15))).toBe("January");
+      expect(monthName(Date.UTC(2026, 8, 1))).toBe("September");
+      expect(monthName(Date.UTC(2026, 11, 25))).toBe("December");
+    } finally {
+      setLocale("hu");
     }
   });
 });

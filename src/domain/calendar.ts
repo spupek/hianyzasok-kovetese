@@ -4,7 +4,7 @@ import { DAY_MS, SEASON_W } from "../constants.js";
 import {
   daysBetweenInclusive,
   isWeekend,
-  monthNameHu,
+  monthName,
   parseISO,
   toISO,
   todayISO,
@@ -55,7 +55,7 @@ export function buildCalendar(config: Config): Calendar {
     if (mKey !== curMKey) {
       if (months.length) months[months.length - 1]!.endAct = activeDays.length;
       months.push({
-        name: monthNameHu(t),
+        name: monthName(t),
         startAct: activeDays.length,
         endAct: activeDays.length,
       });

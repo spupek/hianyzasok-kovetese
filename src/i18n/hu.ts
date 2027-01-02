@@ -9,8 +9,8 @@ export const HU = {
   "btn.print": "Nyomtatás (A4 fekvő)",
   "btn.clear": "Adatok törlése",
   "btn.clearConfirm": "Biztosan törlöd? (Kattints újra)",
-  "btn.export": "Export",
-  "btn.import": "Import",
+  "btn.export": "Adatok kimentése",
+  "btn.import": "Adatok betöltése",
 
   // ---- Export / import dialog ----
   "transfer.exportTitle": "Adatok exportálása",
@@ -102,8 +102,7 @@ export const HU = {
   "gauge.missedTitle": "MULASZTOTT TANÓRÁK SZÁMA",
   "gauge.missedNow": "Jelenleg: {missed} / {limit} óra ({pct}%)",
   "gauge.expectedEnd": "▲ Várható év vége: ~{hours} óra",
-  "gauge.expectedEndRecent":
-    "▲ Várható év vége (közeli ütem): ~{hours} óra",
+  "gauge.expectedEndRecent": "▲ Várható év vége (közeli ütem): ~{hours} óra",
 
   // ---- Burn-up chart ----
   "burnup.estimate": "~{hours} óra",

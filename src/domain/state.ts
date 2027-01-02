@@ -1,7 +1,7 @@
 // Business logic: application state – defaults, persistence, and mutations.
 // The only module that touches localStorage.
-import { LIMIT, STORAGE_KEY } from "../constants.js";
-import { t } from "../i18n/index.js";
+import { LIMIT, LOCALE_STORAGE_KEY, STORAGE_KEY } from "../constants.js";
+import { isLocale, t, type Locale } from "../i18n/index.js";
 import { clamp } from "../utils/dom.js";
 import type { AppState, Config, LogItem, TabId } from "./types.js";
 
@@ -81,6 +81,27 @@ export function saveState(state: AppState): void {
 export function clearState(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
+  } catch (e) {}
+}
+
+/**
+ * Load the persisted UI language from its own localStorage key.
+ * Deliberately separate from AppState, so export/import never touch it.
+ * Returns null when nothing valid is stored.
+ */
+export function loadLocalePreference(): Locale | null {
+  try {
+    const raw = localStorage.getItem(LOCALE_STORAGE_KEY);
+    return isLocale(raw) ? raw : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Persist the UI language (silently ignores failures). */
+export function saveLocalePreference(locale: Locale): void {
+  try {
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
   } catch (e) {}
 }
 

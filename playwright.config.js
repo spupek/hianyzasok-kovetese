@@ -17,6 +17,9 @@ export default defineConfig({
   // Playwright transpiles TypeScript test files natively
   use: {
     baseURL: "http://localhost:8080",
+    // Pin the browser locale so the first-visit language auto-detection is
+    // deterministic (existing scenarios assert Hungarian UI text).
+    locale: "hu-HU",
     // The devcontainer has no X display, so the browser must stay headless.
     // UI mode still shows the application via DOM snapshots/traces in the
     // Actions tab. Set HEADLESS=0 only where a display exists (or under Xvfb):

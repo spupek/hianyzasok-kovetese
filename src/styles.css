@@ -73,6 +73,17 @@ body {
   gap: 8px;
   align-items: center;
 }
+.lang-select {
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #334155;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 8px;
+  cursor: pointer;
+}
 
 button {
   font-family: inherit;

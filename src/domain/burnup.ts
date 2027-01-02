@@ -2,7 +2,7 @@
 // Pure functions – no DOM, no global state.
 import { LIMIT } from "../constants.js";
 import { t } from "../i18n/index.js";
-import { fmtHu, parseISO } from "../utils/date.js";
+import { fmtDate, parseISO } from "../utils/date.js";
 import type { Calendar, LogItem, Prediction } from "./types.js";
 
 export interface BurnupPoint {
@@ -99,7 +99,7 @@ export function burnupTooltipText(
 ): string {
   const pct = Math.round(ratio * 100);
   return t("burnup.tooltip", {
-    date: fmtHu(iso),
+    date: fmtDate(iso),
     hours: formatHours(hours),
     pct,
   });
