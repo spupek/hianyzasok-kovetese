@@ -125,10 +125,13 @@ Complete list of existing features in the absence tracking application.
 
 ## 13. Internationalization (i18n)
 
-- Hungarian language support
+- Hungarian and English language support
+- Language auto-detected from the browser on first visit (fallback: Hungarian)
+- Language selector in the header; the choice is persisted in localStorage
+  under its own key and is deliberately excluded from export/import
 - Translatable UI strings
 - Parameterized messages
-- Date formatting in Hungarian format
+- Locale-aware date formatting (month names, weekday abbreviations)
 
 ## 14. Print Support
 

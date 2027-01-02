@@ -1,7 +1,7 @@
 // Rendering layer: turns domain data into DOM/SVG. No business logic here.
 import { LIMIT } from "../constants.js";
 import { t } from "../i18n/index.js";
-import { fmtHu, parseISO } from "../utils/date.js";
+import { fmtDate, parseISO } from "../utils/date.js";
 import { byId, clamp, inputById, makeButton, svgEl } from "../utils/dom.js";
 import { APP_VERSION, formatVersion } from "../version.js";
 import {
@@ -1010,7 +1010,7 @@ export function renderLogs(
   const undoWrap = byId("undo-wrap");
   if (undoWrap) {
     if (lastDeleted) {
-      undoWrap.innerHTML = `<div class="undo-bar"><span>${t("log.undoBar", { date: fmtHu(lastDeleted.date), hours: lastDeleted.hours })}</span><button type="button" id="btn-undo">${t("log.undo")}</button></div>`;
+      undoWrap.innerHTML = `<div class="undo-bar"><span>${t("log.undoBar", { date: fmtDate(lastDeleted.date), hours: lastDeleted.hours })}</span><button type="button" id="btn-undo">${t("log.undo")}</button></div>`;
       const btnUndo = byId("btn-undo");
       if (btnUndo) btnUndo.onclick = cb.onUndo;
     } else {
@@ -1035,7 +1035,7 @@ export function renderLogs(
       row.className = "log-row";
       row.setAttribute("data-date", item.date);
       row.innerHTML = `
-        <div><strong>${fmtHu(item.date)}</strong>${note}</div>
+        <div><strong>${fmtDate(item.date)}</strong>${note}</div>
         <div class="row-acts">
           <button type="button" class="mini-btn" data-a="dec">−</button>
           <span class="h-pill">${t("log.hours", { h: item.hours })}</span>
@@ -1089,7 +1089,7 @@ export function renderLogs(
         <div class="pred-item"><span>${t("pred.modelledRate")}</span><strong>${t("pred.modelledRateValue", { rate: (pred.dailyRate !== undefined ? pred.dailyRate * 5 : 0).toFixed(1) })}</strong></div>
         <div class="pred-item"><span>${t("pred.remDays")}</span><strong>${t("pred.remDaysValue", { n: pred.remDays ?? 0 })}</strong></div>
         <div class="pred-item"><span>${t("pred.remAllow", { limit: LIMIT })}</span><strong>${t("pred.remAllowValue", { hours: remAllow, perWeek: safeWk })}</strong></div>
-        ${pred.hitDate ? `<div class="pred-item" style="color:var(--danger);font-weight:700;"><span>${t("pred.hitDate", { limit: LIMIT })}</span><strong>${fmtHu(pred.hitDate)}</strong></div>` : ""}
+        ${pred.hitDate ? `<div class="pred-item" style="color:var(--danger);font-weight:700;"><span>${t("pred.hitDate", { limit: LIMIT })}</span><strong>${fmtDate(pred.hitDate)}</strong></div>` : ""}
       </div>
       <div class="pred-note">${t("pred.footerNote")}</div>
     `;

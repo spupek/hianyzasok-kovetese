@@ -1,5 +1,7 @@
 // Pure date utilities (no DOM, no app state).
-import { DAY_MS, DAYS_HU, MONTHS_HU } from "../constants.js";
+// Month/weekday names and date formatting follow the active i18n locale.
+import { DAY_MS, DAYS_EN, DAYS_HU, MONTHS_EN, MONTHS_HU } from "../constants.js";
+import { getLocale } from "../i18n/index.js";
 
 /** Parse an ISO date string (YYYY-MM-DD) to a UTC timestamp (ms). NaN if invalid. */
 export function parseISO(iso: string): number {
@@ -17,14 +19,15 @@ export function toISO(utc: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
 }
 
-/** Format an ISO date as a Hungarian human-readable string, e.g. "2026.09.01. (K)". */
-export function fmtHu(iso: string, shortYear?: boolean): string {
+/** Format an ISO date in the active locale, e.g. "2026.09.01. (K)" / "2026.09.01. (Tue)". */
+export function fmtDate(iso: string, shortYear?: boolean): string {
   const t = parseISO(iso);
   if (isNaN(t)) return iso;
   const d = new Date(t);
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
   const day = String(d.getUTCDate()).padStart(2, "0");
-  const dow = DAYS_HU[d.getUTCDay()];
+  const days = getLocale() === "en" ? DAYS_EN : DAYS_HU;
+  const dow = days[d.getUTCDay()]!;
   return shortYear
     ? `${m}.${day}. (${dow})`
     : `${d.getUTCFullYear()}.${m}.${day}. (${dow})`;
@@ -41,9 +44,10 @@ export function daysBetweenInclusive(sUTC: number, eUTC: number): number {
   return Math.round((eUTC - sUTC) / DAY_MS) + 1;
 }
 
-/** Hungarian month name for a UTC timestamp. */
-export function monthNameHu(utc: number): string {
-  return MONTHS_HU[new Date(utc).getUTCMonth()]!;
+/** Month name (active locale) for a UTC timestamp. */
+export function monthName(utc: number): string {
+  const months = getLocale() === "en" ? MONTHS_EN : MONTHS_HU;
+  return months[new Date(utc).getUTCMonth()]!;
 }
 
 /** True if the UTC timestamp falls on a weekend (Sat/Sun). */

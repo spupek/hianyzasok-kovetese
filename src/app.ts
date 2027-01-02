@@ -3,7 +3,14 @@
 // and DOM rendering in src/ui/render.ts.
 
 import { LIMIT } from "./constants.js";
-import { t, type MessageKey } from "./i18n/index.js";
+import {
+  detectLocale,
+  getLocale,
+  isLocale,
+  setLocale,
+  t,
+  type MessageKey,
+} from "./i18n/index.js";
 import { todayISO } from "./utils/date.js";
 import { byId, clamp, inputById } from "./utils/dom.js";
 import { buildCalendar } from "./domain/calendar.js";
@@ -14,10 +21,12 @@ import {
   changeLog,
   clearState,
   initialState,
+  loadLocalePreference,
   loadState,
   removeLog,
   removeVacation,
   resetConfig,
+  saveLocalePreference,
   saveState,
   totalLoggedHours,
   updateVacation,
@@ -214,6 +223,43 @@ function applyStaticI18n(): void {
   });
 }
 
+// Rebuild the +1..+8 hours preset buttons (labels depend on the locale).
+function renderPresetHours(): void {
+  const presetWrap = byId("preset-hours");
+  if (!presetWrap) return;
+  presetWrap.innerHTML = "";
+  for (let h = 1; h <= 8; h++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "hour-btn";
+    b.textContent = t("log.presetHours", { h });
+    (b as HTMLButtonElement).onclick = () => {
+      const logDate = inputById("log-date");
+      addLog(state, logDate?.value || todayISO(), h);
+      refresh();
+    };
+    presetWrap.appendChild(b);
+  }
+}
+
+/** Apply the active locale to the DOM chrome (select value, <html lang>). */
+function syncLocaleUi(): void {
+  const sel = byId("lang-select");
+  if (sel) (sel as HTMLSelectElement).value = getLocale();
+  document.documentElement.lang = getLocale();
+}
+
+/** Resolve the UI language: stored preference first, else browser detection. */
+function initLocale(): void {
+  const stored = loadLocalePreference();
+  const locale = stored ?? detectLocale(navigator.language);
+  setLocale(locale);
+  // Persist the detected language so later visits keep it, even if the
+  // browser language changes in the meantime.
+  saveLocalePreference(locale);
+  syncLocaleUi();
+}
+
 // Eseménykezelők inicializálása
 function init(): void {
   // Populate LIMIT-derived display values in the HTML
@@ -227,7 +273,22 @@ function init(): void {
     (el as HTMLInputElement).max = limitStr;
   });
 
+  initLocale();
   applyStaticI18n();
+
+  const langSel = byId("lang-select");
+  if (langSel) {
+    (langSel as HTMLSelectElement).onchange = () => {
+      const chosen = (langSel as HTMLSelectElement).value;
+      if (!isLocale(chosen) || chosen === getLocale()) return;
+      setLocale(chosen);
+      saveLocalePreference(chosen);
+      syncLocaleUi();
+      applyStaticI18n();
+      renderPresetHours();
+      refresh();
+    };
+  }
 
   document.querySelectorAll(".tab-btn").forEach((b) => {
     (b as HTMLButtonElement).onclick = () => {
@@ -268,21 +329,7 @@ function init(): void {
     };
   });
 
-  const presetWrap = byId("preset-hours");
-  if (presetWrap) {
-    for (let h = 1; h <= 8; h++) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "hour-btn";
-      b.textContent = t("log.presetHours", { h });
-      (b as HTMLButtonElement).onclick = () => {
-        const logDate = inputById("log-date");
-        addLog(state, logDate?.value || todayISO(), h);
-        refresh();
-      };
-      presetWrap.appendChild(b);
-    }
-  }
+  renderPresetHours();
 
   const logDate = inputById("log-date");
   if (logDate) {

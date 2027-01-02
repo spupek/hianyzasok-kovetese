@@ -2,7 +2,7 @@
 // Pure functions – no DOM, no global state.
 import { LIMIT } from "../constants.js";
 import { t } from "../i18n/index.js";
-import { fmtHu, toISO } from "../utils/date.js";
+import { fmtDate, toISO } from "../utils/date.js";
 import { DAY_MS } from "../constants.js";
 import type { Calendar, LogItem, Prediction, TabId } from "./types.js";
 
@@ -29,14 +29,14 @@ export function computeStatus(
   const allowedNow = (cal.elapsed / N) * LIMIT;
 
   const headerSub = t("status.headerSub", {
-    start: fmtHu(cal.tISO),
-    end: fmtHu(toISO(cal.eUTC)),
+    start: fmtDate(cal.tISO),
+    end: fmtDate(toISO(cal.eUTC)),
   });
 
   const modeTxt =
     activeTab === "summary" ? t("status.modeSummary") : t("status.modeLog");
   const kpis = [
-    { label: t("status.kpiToday"), value: fmtHu(cal.tISO) },
+    { label: t("status.kpiToday"), value: fmtDate(cal.tISO) },
     {
       label: t("status.kpiElapsed"),
       value: `${cal.elapsed} / ${cal.totalActive} (${timePct.toFixed(1)}%)`,
@@ -87,7 +87,7 @@ export function computeStatus(
   if (activeTab === "log" && pred && pred.hasData) {
     if (pred.expected !== undefined && pred.expected >= LIMIT) {
       const hitStr = pred.hitDate
-        ? t("status.msgPredHitDate", { date: fmtHu(pred.hitDate) })
+        ? t("status.msgPredHitDate", { date: fmtDate(pred.hitDate) })
         : "";
       messages.push({
         cls: "danger",
@@ -134,7 +134,7 @@ export function computeDateChips(cal: Calendar): DateChip[] {
     .reverse()
     .forEach((d) => {
       if (!seen.has(d.iso) && chips.length < 5) {
-        chips.push({ iso: d.iso, lbl: fmtHu(d.iso, true) });
+        chips.push({ iso: d.iso, lbl: fmtDate(d.iso, true) });
         seen.add(d.iso);
       }
     });
