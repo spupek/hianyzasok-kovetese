@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/spupek/hianyzasok-kovetese/compare/v1.3.1...v1.4.0) (2027-01-02)
+
+
+### Features
+
+* **i18n:** add English language selection with auto-detection ([af92b0b](https://github.com/spupek/hianyzasok-kovetese/commit/af92b0b7f2152ea660fd5bcfac0861f1efd537812a40b7f4cbac05ab00bdbb05))
+* **i18n:** add English language selection with auto-detection ([88593fc](https://github.com/spupek/hianyzasok-kovetese/commit/88593fc79bb0c37c66a401a426b7d0a09579fc197673da394bfe7ea3b9e5cb4b))
+
 ## [1.3.1](https://github.com/spupek/hianyzasok-kovetese/compare/v1.3.0...v1.3.1) (2026-12-29)
 
 
