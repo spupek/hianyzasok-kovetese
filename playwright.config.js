@@ -9,6 +9,11 @@ const testDir = defineBddConfig({
 
 export default defineConfig({
   testDir,
+  // In CI the HTML report is uploaded as an artifact on failure, and the
+  // github reporter surfaces failures directly on the run summary.
+  reporter: process.env.CI
+    ? [["list"], ["github"], ["html", { open: "never" }]]
+    : [["list"]],
   // Playwright transpiles TypeScript test files natively
   use: {
     baseURL: "http://localhost:8080",

@@ -74,6 +74,17 @@ features/        # Gherkin feature files (integration tests)
 - **Build**: `npm run build` → `dist/bundle.js`
 - **Typecheck**: `npm run typecheck`
 - **Serve**: `npm run serve` → http-server from the `dist/` folder
+- **Local CI equivalent**: `npm run check` → typecheck + build + unit tests
+
+### CI gate
+
+`.github/workflows/ci.yml` runs on every pull request to `main` (and on pushes to
+`main`) and its two jobs — `checks` (typecheck, build, unit tests) and
+`integration-tests` (full Playwright BDD suite) — are required status checks in
+the "Protect main" ruleset. A branch therefore cannot be merged while any of
+them fails. Before pushing, run `npm run check` and, if UI/domain behaviour
+changed, `npm run test:integration`. When adding a new job to `ci.yml`, also add
+its name to `required_status_checks` (see README.md → "CI és branch protection").
 
 ---
 

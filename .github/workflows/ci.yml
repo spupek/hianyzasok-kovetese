@@ -1,0 +1,93 @@
+name: CI
+
+# Gate for every change that reaches main. Both jobs below are meant to be
+# listed as required status checks in the "Protect main" ruleset, so a branch
+# cannot be merged while typecheck, build, unit tests or the Playwright BDD
+# suite fails. See README.md → "CI és branch protection".
+#
+# Runs on pull requests (the gate) and on pushes to main (safety net: a merge
+# that somehow bypassed protection still gets reported, and it validates the
+# commit that deploy.yml is about to publish).
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only token: CI only reads the repository, never writes back.
+permissions:
+  contents: read
+
+# A new push to the same branch/PR supersedes the previous run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Fails the merge on any type error across src/ and features/.
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Fails the merge when the production bundle cannot be built.
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test
+
+  integration-tests:
+    name: integration-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Pin the browser to the version @playwright/test expects instead of
+      # relying on the preinstalled one on the runner image.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Runs bddgen + build (pretest hook) and then the full smoke +
+      # functional suite.
+      - name: Integration tests
+        run: npm run test:integration
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
