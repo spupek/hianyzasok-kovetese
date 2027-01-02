@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.2](https://github.com/spupek/hianyzasok-kovetese/compare/v1.4.1...v1.4.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **domain:** warn when recent-pace forecast reaches the limit ([af3e6fe](https://github.com/spupek/hianyzasok-kovetese/commit/af3e6fe2e13311e3a887d8a7b09e1809289b6c1a4949de59f8b7b6da88f689d7))
+* **domain:** warn when recent-pace forecast reaches the limit ([ee418ba](https://github.com/spupek/hianyzasok-kovetese/commit/ee418baf9bf6fb6893a7e54f3ea6c8191bfe76bb2e63e5daa321ffc7e5752fca))
+
 ## [1.4.1](https://github.com/spupek/hianyzasok-kovetese/compare/v1.4.0...v1.4.1) (2027-01-02)
 
 
