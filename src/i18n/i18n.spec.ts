@@ -121,6 +121,7 @@ describe("LOCALES", () => {
     expect(LOCALES.map((l) => l.id)).toEqual(["hu", "en"]);
     expect(LOCALES.every((l) => l.label.length > 0)).toBe(true);
   });
+
 });
 
 describe("HU dictionary", () => {

@@ -47,6 +47,7 @@ import {
   renderExportDialog,
   renderGauge,
   renderImportDialog,
+  renderLangMenu,
   renderLogs,
   renderStatus,
   renderSummaryInputs,
@@ -242,11 +243,58 @@ function renderPresetHours(): void {
   }
 }
 
-/** Apply the active locale to the DOM chrome (select value, <html lang>). */
+/** Apply the active locale to the DOM chrome (picker label, <html lang>). */
 function syncLocaleUi(): void {
-  const sel = byId("lang-select");
-  if (sel) (sel as HTMLSelectElement).value = getLocale();
+  renderLangMenu(getLocale(), pickLocale);
   document.documentElement.lang = getLocale();
+}
+
+/** Switch the UI language, persist it and re-render everything. */
+function pickLocale(chosen: string): void {
+  if (!isLocale(chosen) || chosen === getLocale()) return;
+  setLocale(chosen);
+  saveLocalePreference(chosen);
+  syncLocaleUi();
+  applyStaticI18n();
+  renderPresetHours();
+  refresh();
+}
+
+/** Wire the language picker: open/close, outside click, Escape, picking. */
+function initLangPicker(): void {
+  const picker = byId("lang-picker");
+  const btn = byId<HTMLButtonElement>("lang-btn");
+  const menu = byId("lang-menu");
+  if (!picker || !btn || !menu) return;
+
+  const setOpen = (open: boolean): void => {
+    picker.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
+    menu.hidden = !open;
+  };
+
+  btn.onclick = () => setOpen(btn.getAttribute("aria-expanded") !== "true");
+
+  menu.addEventListener("click", (e) => {
+    const item = (e.target as HTMLElement).closest(
+      ".lang-item",
+    ) as HTMLElement | null;
+    const locale = item?.dataset.locale;
+    if (!locale) return;
+    setOpen(false);
+    pickLocale(locale);
+  });
+
+  // Close when clicking outside or pressing Escape.
+  document.addEventListener("click", (e) => {
+    if (!picker.contains(e.target as Node)) setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menu.hidden) {
+      setOpen(false);
+      btn.focus();
+    }
+  });
 }
 
 /** Resolve the UI language: stored preference first, else browser detection. */
@@ -276,19 +324,7 @@ function init(): void {
   initLocale();
   applyStaticI18n();
 
-  const langSel = byId("lang-select");
-  if (langSel) {
-    (langSel as HTMLSelectElement).onchange = () => {
-      const chosen = (langSel as HTMLSelectElement).value;
-      if (!isLocale(chosen) || chosen === getLocale()) return;
-      setLocale(chosen);
-      saveLocalePreference(chosen);
-      syncLocaleUi();
-      applyStaticI18n();
-      renderPresetHours();
-      refresh();
-    };
-  }
+  initLangPicker();
 
   document.querySelectorAll(".tab-btn").forEach((b) => {
     (b as HTMLButtonElement).onclick = () => {
